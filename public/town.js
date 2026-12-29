@@ -219,6 +219,7 @@ const Island = (() => {
   function start() {
     return {
       v: 3,
+      journey: journeyStart(),
       t: 0,
       cash: 2800,
       price: 100,
@@ -415,6 +416,7 @@ const Island = (() => {
         sum.shop * 13 +
         sum.school * 20,
     );
+    if (boost(s, "work") && sum.port) jobs += 36;
     const labor = round(0.58 * s.pop),
       employment = labor ? cap(round((jobs / labor) * 100)) : 100;
     const energy = load ? cap(round((power / load) * 100)) : 100;
@@ -467,13 +469,17 @@ const Island = (() => {
           learn * 0.0012 +
           (boost(s, "welcome") ? 0.12 : 0)),
     );
-    let target = Math.min(
-      capacity,
-      quota,
-      round(jobs * 2.35 + 18),
-      round(power * 1.25),
-      round(supply * 1.55),
-    );
+    // A reservation only holds vacant places. If a road closes, no family
+    // already living in town is displaced by the hold.
+    const reserved = s.journey.hold ? cap(capacity - s.pop, 0, 3) : 0;
+    const limits = {
+      home: capacity - reserved,
+      appeal: quota,
+      work: round(jobs * 2.35 + 18),
+      energy: round(power * 1.25),
+      food: round(supply * 1.55),
+    };
+    const target = Math.min(...Object.values(limits));
     let limit =
       target > s.pop
         ? Math.max(5, round(capacity * 0.045))
@@ -527,6 +533,8 @@ const Island = (() => {
       busy,
       jobs,
       capacity,
+      reserved,
+      limits,
       target,
       energy,
       employment,
@@ -693,6 +701,26 @@ const Island = (() => {
     refuge: ["safe", "避難"],
     wall: ["safe", "避難"],
   };
+  function project(s, p) {
+    if (!p?.ok) return null;
+    const copy = { ...s, board: s.board.slice(), log: [] };
+    if (s.board[p.i]) copy.board[p.i] = { ...s.board[p.i] };
+    if (!build(copy, p.k, p.i, p.a).ok) return null;
+    if (copy.board[p.i]) copy.board[p.i].left = 0;
+    return copy;
+  }
+  function forecast(s, p, now = inspect(s)) {
+    const copy = project(s, p);
+    if (!copy) return null;
+    const future = inspect(copy);
+    return {
+      from: now.target,
+      to: future.target,
+      limits: future.limits,
+      jobs: future.jobs - now.jobs,
+      homes: future.capacity - now.capacity,
+    };
+  }
   function outlook(s, p) {
     if (!p?.ok) return null;
     const k = layers[p.k]
@@ -702,10 +730,8 @@ const Island = (() => {
         : p.k;
     const layer = layers[k];
     if (!layer) return null;
-    const copy = { ...s, board: s.board.slice(), log: [] };
-    if (s.board[p.i]) copy.board[p.i] = { ...s.board[p.i] };
-    if (!build(copy, p.k, p.i, p.a).ok) return null;
-    if (copy.board[p.i]) copy.board[p.i].left = 0;
+    const copy = project(s, p);
+    if (!copy) return null;
     const before = inspect(s),
       future = inspect(copy);
     const has = (h) =>
@@ -963,19 +989,129 @@ const Island = (() => {
       : "「" + requests[i][0] + "」の約束は果たせませんでした。";
     note(s, good ? "約束を達成" : "約束の期限", s.news, "life3", i);
   }
+  // Follow families for one generation. Their three places are reserved in
+  // the existing population, never added a second time at distribution.
+  const islandNames = [
+    "ナギ",
+    "サナ",
+    "コハル",
+    "シオリ",
+    "ユズ",
+    "ハル",
+    "キヨ",
+    "アサヒ",
+    "トワ",
+    "サラ",
+    "チサ",
+    "リン",
+    "ナツ",
+    "アオイ",
+    "サヨ",
+    "ユキ",
+  ];
+  function households(s, m) {
+    const used = new Map(),
+      roster = [];
+    for (const f of s.journey.families) {
+      const elapsed = s.t - f.at;
+      if (elapsed >= 360 || roster.length * 3 + 3 > s.pop) continue;
+      const service = f.track ? "shop" : "clinic";
+      const room = (h) => h.cap - (used.get(h.i) || 0) >= 3;
+      const house =
+        m.profile.find((h) => h.i === f.i && room(h)) ||
+        m.profile.find((h) => room(h) && h.services.includes(service)) ||
+        m.profile.find(room);
+      const i = house?.i ?? -1,
+        age = Math.floor(elapsed / 12) + 5;
+      if (house) used.set(i, (used.get(i) || 0) + 3);
+      const school = house?.services.includes("school"),
+        park = house?.services.includes("park"),
+        work = m.employment >= 90;
+      const name = islandNames[f.name];
+      const [voice, tool] = !house
+        ? ["港につながる家が見つかるまで、仮住まいで待っています。", "home"]
+        : age < 6
+          ? park
+            ? ["公園で拾った葉っぱを、貝殻の隣に並べたよ。", ""]
+            : ["窓から見えるところに、遊べる木陰がほしいな。", "park"]
+          : age < 12
+            ? school
+              ? [
+                  house.bus
+                    ? "帰りのバスで、窓から毎日船を数えるよ。"
+                    : "学校の帰りに、みんなで海の色を描いたよ。",
+                  "",
+                ]
+              : ["朝の船で学校に行くよ。歩いて通える学校がほしいな。", "school"]
+            : age < 18
+              ? school
+                ? [
+                    "教室で島の昔の地図を見ました。家の場所、昔は森だったんですね。",
+                    "",
+                  ]
+                : [
+                    "島外の学校に通っています。朝の船に合わせると、まだ港が暗いんです。",
+                    "school",
+                  ]
+              : work
+                ? [
+                    m.sum.office
+                      ? "この島で働き始めました。帰りに実家で晩ご飯を食べるのが楽しみです。"
+                      : "島で仕事を見つけました。初めてここに来た日の貝殻は、今も窓辺にあります。",
+                    "",
+                  ]
+                : [
+                    "島に残って働きたいんです。新しいお店ができたら、応募したいな。",
+                    "shop",
+                  ];
+      roster.push({ ...f, i, age, label: name, voice, tool });
+    }
+    return roster;
+  }
+  function familyMonth(s, m) {
+    const families = s.journey.families;
+    if (!families.length) return;
+    const living = households(s, m);
+    for (const f of living) {
+      const elapsed = s.t - f.at;
+      const milestone = {
+        12: "はじめての通学",
+        84: "十二歳の地図",
+        156: "十八歳の旅立ち",
+      }[elapsed];
+      if (milestone)
+        note(
+          s,
+          f.label + "の便り　" + milestone,
+          f.voice,
+          elapsed === 156 ? "shore6" : "shore1",
+        );
+    }
+    s.journey.families = living.map(({ i, name, track, at }) => ({
+      i,
+      name,
+      track,
+      at,
+    }));
+  }
+
   function distribute(s, m) {
-    let left = s.pop,
-      total = m.capacity;
+    const here = households(s, m).filter((f) => f.i >= 0);
+    let left = s.pop - 3 * here.length,
+      total = m.capacity - 3 * here.length;
     const family = m.profile.map((h) => {
+      const reserved = here.filter((f) => f.i === h.i),
+        remaining = h.cap - reserved.length * 3;
       let size = total
-        ? Math.min(h.cap, Math.round((left * h.cap) / total))
+        ? Math.min(remaining, Math.round((left * remaining) / total))
         : 0;
       left -= size;
-      total -= h.cap;
-      const child = round(
-        size * (h.services.includes("school") ? 0.21 : 0.105),
-      );
+      total -= remaining;
+      const child =
+        reserved.filter((f) => f.age < 18).length +
+        round(size * (h.services.includes("school") ? 0.21 : 0.105));
       const elder = round(size * (h.services.includes("clinic") ? 0.23 : 0.16));
+      size += reserved.length * 3;
       return { ...h, size, child, elder, adult: size - child - elder };
     });
     const sum = (k) => family.reduce((v, f) => v + f[k], 0);
@@ -1103,6 +1239,194 @@ const Island = (() => {
       s.board[i].damage = 4;
     }
   }
+  // A promise is evaluated once, on the promised month. An emergency can
+  // delay delivery of the letter without changing what people experienced.
+  const journeys = [
+    {
+      id: "suitcases",
+      title: "三人家族の移住",
+      months: 6,
+      ends: ["nextboat", "seashell"],
+      tracks: [
+        [
+          ["vacancy", "空き", 3, "人", "home"],
+          ["health", "医療圏", 60, "％", "clinic"],
+        ],
+        [
+          ["vacancy", "空き", 3, "人", "home"],
+          ["market", "買い物圏", 70, "％", "shop"],
+        ],
+      ],
+    },
+    {
+      id: "apprentice",
+      title: "見習いの造船計画",
+      months: 8,
+      ends: ["secondshop", "seatrial"],
+      tracks: [
+        [
+          ["harbor", "旅客港", 1, "か所", "upgrade"],
+          ["energy", "電力供給", 95, "％", "power"],
+        ],
+        [
+          ["shop", "市場", 1, "か所", "shop"],
+          ["power", "発電所", 1, "か所", "power"],
+        ],
+      ],
+    },
+    {
+      id: "diploma",
+      title: "卒業生の帰島",
+      months: 12,
+      ends: ["homecoming", "tidepool"],
+      tracks: [
+        [
+          ["learn", "通学圏", 70, "％", "school"],
+          ["green", "公園圏", 50, "％", "park"],
+        ],
+        [
+          ["learn", "通学圏", 60, "％", "school"],
+          ["bus", "バス圏", 60, "％", "bus"],
+        ],
+      ],
+    },
+  ];
+  function journeyStart() {
+    return {
+      active: -1,
+      track: 0,
+      due: 0,
+      result: -1,
+      readings: [],
+      next: 0,
+      visits: [0, 0, 0],
+      wins: [0, 0, 0],
+      families: [],
+      hold: false,
+    };
+  }
+  function journeyInfo(s, m = inspect(s)) {
+    const j = s.journey,
+      a = journeys[j.active];
+    if (!a) return null;
+    const values = {
+      vacancy: Math.max(0, m.capacity - s.pop),
+      harbor: m.largePorts.length,
+      health: m.health,
+      market: m.market,
+      energy: m.energy,
+      shop: m.by.shop.length,
+      power: m.by.power.length,
+      learn: m.learn,
+      green: m.green,
+      bus: m.bus,
+    };
+    const checks = a.tracks[j.track].map(
+      ([key, label, goal, unit, tool], i) => {
+        const value = j.readings[i] ?? values[key];
+        return { label, goal, unit, tool, value, met: value >= goal };
+      },
+    );
+    return {
+      ...a,
+      checks,
+      ready: checks.every((c) => c.met),
+      left: Math.max(0, j.due - s.t),
+    };
+  }
+  function reserve(s) {
+    const j = s.journey;
+    if (s.bad || s.ev || j.active !== 0 || j.result >= 0 || j.due <= s.t)
+      return false;
+    j.hold = !j.hold;
+    return true;
+  }
+  function assessJourney(s) {
+    const j = s.journey;
+    if (j.active < 0 || j.result !== -1 || s.t < j.due) return;
+    const a = journeyInfo(s);
+    j.result = Number(a.ready);
+    j.hold = false;
+    j.readings = a.checks.map((c) => c.value);
+    if (j.active === 0 && a.ready) {
+      s.pop += 3;
+      s.growth += 3;
+      j.families.unshift({
+        i: -1,
+        name: j.wins[0] % islandNames.length,
+        track: j.track,
+        at: s.t,
+      });
+      if (j.families.length > 16) j.families.pop();
+      s.peak = Math.max(s.peak, s.pop);
+    }
+  }
+  function recordJourney(s, e, track) {
+    const j = s.journey,
+      i = journeys.findIndex((a) => a.id === e);
+    if (i >= 0) {
+      Object.assign(j, {
+        active: i,
+        hold: false,
+        track,
+        due: s.t + journeys[i].months,
+        result: -1,
+        readings: [],
+      });
+    } else if (j.active >= 0 && journeys[j.active].ends[j.result] === e) {
+      j.visits[j.active]++;
+      j.wins[j.active] += j.result;
+      Object.assign(j, {
+        active: -1,
+        track: 0,
+        result: -1,
+        due: 0,
+        readings: [],
+        next: s.t + 18,
+      });
+    }
+  }
+  function nextJourney(s, m) {
+    const j = s.journey;
+    if (j.active >= 0 || s.t < j.next || s.t - s.first < 13) return "";
+    const possible = [
+      s.pop >= 35,
+      s.pop >= 80,
+      s.pop >= 100 && m.sum.school > 0,
+    ];
+    // When all eligible stories have been told, leave more space for ordinary
+    // island life. A new school or a new generation brings the next story forward.
+    const candidates = journeys
+      .map((a, i) => i)
+      .filter(
+        (i) =>
+          possible[i] && (j.visits[i] < s.generation || s.t >= j.next + 64),
+      );
+    candidates.sort((a, b) => j.visits[a] - j.visits[b]);
+    return journeys[candidates[0]]?.id || "";
+  }
+  // A shortest accessible road path from each bus stop to a harbour.
+  // The multi-source breadth first queue already excludes damaged/flooded roads.
+  function busRoutes(s, m = inspect(s)) {
+    const prev = new Map(m.ports.map((i) => [i, -1]));
+    for (const i of m.network)
+      for (const n of around[i]) {
+        if (m.active.has(n) && s.board[n].k === "road" && !prev.has(n))
+          prev.set(n, i);
+      }
+    const routes = [];
+    for (const stop of m.by.bus) {
+      const dest = m.network.find(
+        (n) => s.board[n].k === "road" && around[n].includes(stop),
+      );
+      if (dest === undefined) continue;
+      const path = [];
+      for (let i = dest; i !== -1; i = prev.get(i)) path.push(i);
+      routes.push({ stop, path: path.reverse() });
+    }
+    return routes;
+  }
+
   function decide(s, i) {
     if (!s.ev || s.bad || !Number.isInteger(i)) return false;
     const e = s.ev,
@@ -1114,6 +1438,7 @@ const Island = (() => {
     s.trust[a.who] = cap(s.trust[a.who] + c.rel);
     if (c.tag) grant(s, c.tag, c.months);
     s.replies[e] = i;
+    recordJourney(s, e, i);
     if (e === "yard") {
       s.portPlan = i;
       s.reopen = s.t + 36;
@@ -1147,7 +1472,9 @@ const Island = (() => {
   const isStorm = (s) =>
     s.ev === "storm" || s.ev === "rescue" || s.climate === "storm";
   function eventFor(s, m) {
-    if (s.pop === 0 || s.first < 0) return "";
+    const j = s.journey,
+      reply = j.result < 0 ? "" : journeys[j.active].ends[j.result];
+    if (s.pop === 0 || s.first < 0) return reply;
     const age = s.t - s.first,
       mo = month(s.t);
     if (s.pending) {
@@ -1159,6 +1486,7 @@ const Island = (() => {
       }
       return a;
     }
+    if (reply) return reply;
     if (age === 0) return "welcome";
     if (s.portPlan < 0 && age >= 2) return "yard";
     if (age === 4) return "bus";
@@ -1179,6 +1507,9 @@ const Island = (() => {
       s.after = "";
       return a;
     }
+    const opening = nextJourney(s, m);
+    if (opening) return opening;
+    if (j.active >= 0 && j.due - s.t <= 2) return "";
     const pool = [
       "fish",
       "freight",
@@ -1267,6 +1598,8 @@ const Island = (() => {
               Math.floor(Math.abs(target - s.trust[i]) * 0.2),
         );
       });
+    assessJourney(s);
+    familyMonth(s, m);
     listen(s, m);
     const task = award(s, m, true);
     if (task) s.news = "「" + task + "」を達成しました。";
@@ -1362,6 +1695,7 @@ const Island = (() => {
         typeof x === "string" && x.length <= 500 && !/[<>&]/.test(x);
       const event = (k) => k === "" || Object.hasOwn(Tales, k);
       for (let k of Object.keys(s)) {
+        if (k === "journey" && !Object.hasOwn(a, k)) continue;
         if (!Object.hasOwn(a, k)) return null;
         if (
           typeof s[k] === "number" &&
@@ -1371,6 +1705,53 @@ const Island = (() => {
           return null;
         if (typeof s[k] === "string" && !safe(a[k])) return null;
         s[k] = a[k];
+      }
+      const j = s.journey;
+      const triple = (v) => list(v, 3, (n) => int(n)) && v.length === 3;
+      if (
+        !j ||
+        !int(j.active, -1, 2) ||
+        typeof j.hold !== "boolean" ||
+        (j.hold && (j.active !== 0 || j.result !== -1)) ||
+        !int(j.track, 0, 1) ||
+        !int(j.due) ||
+        !int(j.next) ||
+        !int(j.result, -1, 1) ||
+        !list(
+          j.families,
+          16,
+          (f) =>
+            f &&
+            (f.i === -1 || (int(f.i, 0, count - 1) && ok(f.i))) &&
+            int(f.at, 0, s.t) &&
+            int(f.name, 0, islandNames.length - 1) &&
+            int(f.track, 0, 1),
+        ) ||
+        !triple(j.visits) ||
+        !triple(j.wins) ||
+        j.wins.some((n, i) => n > j.visits[i]) ||
+        !list(j.readings, 2, (n) => int(n)) ||
+        j.readings.length !== (j.result < 0 ? 0 : 2)
+      )
+        return null;
+      if (j.active < 0) {
+        if (j.due !== 0 || j.result !== -1 || j.track !== 0) return null;
+      } else {
+        const story = journeys[j.active];
+        if (
+          j.due < story.months ||
+          j.due > s.t + story.months ||
+          (j.result === -1) !== s.t < j.due ||
+          s.replies?.[story.id] !== j.track
+        )
+          return null;
+        if (
+          j.result >= 0 &&
+          Number(
+            story.tracks[j.track].every((row, i) => j.readings[i] >= row[2]),
+          ) !== j.result
+        )
+          return null;
       }
       if (
         !int(s.t) ||
@@ -1428,7 +1809,9 @@ const Island = (() => {
             safe(r.title) &&
             safe(r.body) &&
             typeof r.image === "string" &&
-            /^(alert|chapter|event|life)\d{1,2}$/.test(r.image) &&
+            /^(?:(?:alert|chapter|event|life)\d{1,2}|shore[0-8])$/.test(
+              r.image,
+            ) &&
             int(r.who, -1, 8),
         )
       )
@@ -1473,6 +1856,7 @@ const Island = (() => {
               "welcome",
               "strain",
               "trade",
+              "work",
               "busline",
             ].includes(k) || !int(s.bonus[k], 1, 36),
         )
@@ -1558,6 +1942,12 @@ const Island = (() => {
     return s;
   }
   return {
+    forecast,
+    reserve,
+    households,
+    journeyInfo,
+    journeys,
+    busRoutes,
     outlook,
     accept,
     stock,

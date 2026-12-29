@@ -210,7 +210,7 @@ const MiraWorld = (() => {
       }
     }
   }
-  function ferry(c, t, offset, s = 1) {
+  function ferry(c, t, offset, s = 1, dusk = false) {
     const f = ((t + offset) % 32) / 32,
       x = 65 + f * 1465,
       y = 1115 - f * 420 + Math.sin(f * 3) * 14;
@@ -258,13 +258,28 @@ const MiraWorld = (() => {
     }
     c.restore();
     c.translate(x, y + Math.sin(t * 2.9) * 0.82);
-    c.scale(1, 1);
+    c.rotate(0.011 * Math.sin(t * 1.98 + offset) + 0.006 * Math.sin(t * 3.62));
     c.save();
     c.rotate(-0.26);
     c.scale(1, 0.21);
     spot(c, 0, 3, w * 0.61, "rgba(1,21,34,.86)");
     c.restore();
     c.drawImage(images.ferry, -w / 2, -h * 0.77, w, h);
+    if (dusk) {
+      c.save();
+      c.globalCompositeOperation = "lighter";
+      for (let j = -3; j <= 2; j++) {
+        spot(c, j * w * 0.071, (-0.18 - j * 0.019) * h, 3.1 * s, "#ffd080dc");
+        c.fillStyle = "rgba(255,206,109,.46)";
+        c.fillRect(
+          j * w * 0.071,
+          0.12 * h + Math.sin(j * 4 + t * 2) * 1.4,
+          w * 0.06,
+          1.1,
+        );
+      }
+      c.restore();
+    }
     c.restore();
   }
   function aircraft(c, t, dusk) {
@@ -293,11 +308,39 @@ const MiraWorld = (() => {
       c.beginPath();
       for (let i = j * 160; i < (j + 1) * 160; i++) {
         const y = ((t * (700 + j * 230) + rnd(i * 9 + 6) * 1240) % 1240) - 70;
-        const x = ((rnd(i + 5) * 2140 - y * 0.41 + 1840) % 1730) - 140;
+        const gust =
+          0.36 +
+          0.085 * Math.sin(t * 0.86 + j * 0.21) +
+          0.054 * Math.sin(t * 1.56);
+        const x =
+          ((rnd(i + 5) * 2140 -
+            y * 0.4 +
+            1840 +
+            41 * Math.sin(t * 1.6 + j * 0.16) +
+            72 * Math.sin(0.76 * t)) %
+            1730) -
+          140;
         c.moveTo(x, y);
-        c.lineTo(x - 6 - 2.3 * j, y + 16 + 6 * j);
+        c.lineTo(x - gust * (16 + 6 * j), y + 16 + 6 * j);
       }
       c.lineWidth = 0.7 + j * 0.38;
+      c.stroke();
+    }
+    // Raindrops spread on the exposed water before disappearing.
+    for (let i = 0; i < 74; i++) {
+      const f = (t * (1.1 + 0.6 * rnd(i + 2)) + rnd(i * 8)) % 1;
+      c.beginPath();
+      c.ellipse(
+        1404 * rnd(i * 27),
+        813 + 296 * rnd(i + 49),
+        1 + f * 9,
+        0.35 + f * 2.4,
+        0,
+        0,
+        TAU,
+      );
+      c.lineWidth = 1 - f * 0.45;
+      c.strokeStyle = "rgba(219,241,255," + 0.46 * (1 - f) + ")";
       c.stroke();
     }
     const q = t % 8;
@@ -582,7 +625,12 @@ const MiraWorld = (() => {
       l.fillRect(0, 0, W, H);
     }
     c.drawImage(plate, 0, 0);
-    return { connections, alerts, traffic: trips(m, board) };
+    return {
+      connections,
+      alerts,
+      traffic: trips(m, board),
+      buses: M.busRoutes(s, m).map((line) => travel(line.path.map(point))),
+    };
   }
   function grid(c, s, m, mode, sel, anchor, hover, show) {
     const planning = !["inspect", "pan", "view", ""].includes(mode);
@@ -757,40 +805,103 @@ const MiraWorld = (() => {
       }
     return rout.sort((a, b) => b.length - a.length);
   }
-  function ride(c, t, paths, n, bus, night) {
-    const ps = paths[n % paths.length],
-      duration = 3.1 + ps.length * 0.046,
-      f = (t / duration + n * 0.673) % 2,
-      v = f > 1 ? -1 : 1,
-      u = f > 1 ? 2 - f : f;
-    let j = Math.min(ps.length - 2, Math.floor(u * (ps.length - 1))),
-      k = u * (ps.length - 1) - j;
-    let [x, y] = ps[j],
-      [ax, ay] = ps[j + 1],
-      a = Math.atan2((ay - y) * v, (ax - x) * v),
-      w = bus ? 17 : 10;
+  // Trapezoidal velocity: brake into a stop, board, turn in the same
+  // continuous lane, then accelerate on the return leg. All motion is derived
+  // from the playhead so pause, reduced motion and seeking remain repeatable.
+  function ride(c, t, ps, n, bus, night, wet) {
+    const end = ps.length - 1,
+      run = (bus ? 1.45 : 0.87) + end * (bus ? 0.064 : 0.043),
+      dwell = bus ? 2.35 : 0.72;
+    const half = run + dwell,
+      now = (t + (bus ? 1.8 : 0.3) + n * 2.67) % (half * 2),
+      forward = now < half;
+    const sec = now % half,
+      q = Math.min(1, sec / run),
+      ramp = Math.min(0.22, 0.93 / run);
+    const eased =
+      (q < ramp
+        ? (q * q) / (2 * ramp)
+        : q > 1 - ramp
+          ? 1 - ramp - (1 - q) ** 2 / (2 * ramp)
+          : q - ramp / 2) /
+      (1 - ramp);
+    const k = (forward ? eased : 1 - eased) * end,
+      j = Math.max(0, Math.min(end - 1, Math.floor(k))),
+      f = k - j;
+    const [x, y] = ps[j],
+      [x1, y1] = ps[j + 1],
+      a = ps[Math.max(0, j - 2)],
+      b = ps[Math.min(end, j + 3)];
+    const rest = M.cap((sec - run) / dwell, 0, 1),
+      turn = M.cap((rest - 0.53) / 0.47, 0, 1);
+    const heading =
+      Math.atan2(b[1] - a[1], b[0] - a[0]) +
+      (forward ? 0 : PI) +
+      PI * turn * turn * (3 - 2 * turn);
+    const width = bus ? 21 : 11,
+      front = width / 2,
+      open = bus ? M.cap(Math.min(rest * 9, (0.52 - rest) * 9), 0, 1) : 0;
     c.save();
-    c.translate(x + (ax - x) * k, y + (ay - y) * k);
-    c.rotate(a);
-    c.translate(0, 2);
+    c.translate(x + (x1 - x) * f, y + (y1 - y) * f);
+    c.rotate(heading);
+    c.translate(0, bus ? 3.15 : 2.95);
     if (night) {
-      spot(c, w * 0.6, 0, 9, "#fff4c191");
-      spot(c, -w * 0.5, 0, 5, "#ff6229af");
+      const beam = c.createLinearGradient(front, 0, front + 22, 0);
+      beam.addColorStop(0, wet ? "#fff4c285" : "#fff3ad72");
+      beam.addColorStop(1, "#fffbd000");
+      c.fillStyle = beam;
+      c.beginPath();
+      c.moveTo(front, -2);
+      c.lineTo(front + 22, -6);
+      c.lineTo(front + 22, 6);
+      c.lineTo(front, 2);
+      c.fill();
+      spot(c, front + 2, 0, 8, "#fff6ccab");
+      spot(c, -front, 0, 6, rest ? "#ff4215e0" : "#fa4a21a6");
     }
-    c.fillStyle = "#161d24a8";
-    c.fillRect(-w / 2 + 1, -1, w, 6);
-    c.fillStyle = bus ? "#ffbd5c" : ["#ecf8fe", "#f27041", "#74eddf"][n % 3];
+    c.fillStyle = "#0a1827a1";
     c.beginPath();
-    c.roundRect(-w / 2, -3, w, 5.6, 1.4);
+    c.roundRect(-front + 1, -2, width + 0.7, bus ? 7 : 6, 2);
     c.fill();
-    c.fillStyle = "#1b384a";
-    c.fillRect(-w / 2 + 1, -2, w - 2, 3.8);
-    c.fillStyle = "#e9eee8";
-    c.fillRect(-w * 0.3, -2, w * 0.5, 3.1);
-    c.fillStyle = "#fff5cf";
-    c.fillRect(w / 2 - 1, -2, 1.4, 4);
+    c.fillStyle = bus ? "#fa9f3b" : ["#ecf8fe", "#d7613e", "#78e0dc"][n % 3];
+    c.beginPath();
+    c.roundRect(-front, -3.35, width, 6.7, 1.6);
+    c.fill();
+    c.fillStyle = night && bus ? "#efd389" : "#153449";
+    c.fillRect(-front + 1, -2.6, width - 2, 5.2);
+    if (bus) {
+      for (let u = -7; u < 9; u += 3.6) {
+        c.fillStyle = "#8d5628";
+        c.fillRect(u, -2.8, 0.72, 5.6);
+      }
+      c.fillStyle = "#163d4a";
+      c.fillRect(front - 3, -2.6, 2.2, 5.2);
+      c.fillStyle = "#ffc758";
+      c.fillRect(-front + 0.8, -1.95, width - 4.1, 3.9);
+      c.fillStyle = "#fff4d7";
+      c.fillRect(-5.3, -1.55, 4.2, 3.1);
+      c.fillRect(1, -1.38, 2.6, 2.75);
+      c.fillStyle = "#82582f";
+      c.fillRect(-4, -1.3, 0.47, 2.5);
+      c.fillRect(-3, -1.3, 0.47, 2.5);
+      if (open) {
+        c.fillStyle = "#ffe5a4";
+        c.fillRect(3, 2.35, 3.9, 1.7 * open);
+        spot(c, 5, 4, 6 * open, "#ffe08a99");
+      }
+    } else {
+      c.fillStyle = "#dae9ed";
+      c.fillRect(-3.1, -2.15, 5.1, 4.3);
+    }
+    for (const y of [-2.1, 1.15]) {
+      c.fillStyle = "#fffbd9";
+      c.fillRect(front - 0.78, y, 1.3, 1);
+      c.fillStyle = rest || q > 1 - ramp ? "#ff3c18" : "#bf3518";
+      c.fillRect(-front - 0.45, y, 1.05, 1);
+    }
     c.restore();
   }
+
   function fireworks(c, t) {
     c.save();
     c.globalCompositeOperation = "lighter";
@@ -866,25 +977,51 @@ const MiraWorld = (() => {
               ")";
             c.fillRect(x, y, 1 + 9 * rnd(i * 4), 1.2);
           }
-          if (m.ports.length) ferry(c, t, 14);
-          if (m.ports.length && s.mina === 0) ferry(c, t, 27, 0.68);
+          if (m.ports.length) ferry(c, t, 14, 1, dusk);
+          if (m.ports.length && s.mina === 0) ferry(c, t, 27, 0.68, dusk);
           if (s.pop >= 250 || m.sum.office) aircraft(c, t, dusk);
         } else weather(c, t, true);
         if (drawn.traffic.length && s.pop) {
           const n = Math.min(14, Math.ceil(s.pop / 135), drawn.traffic.length);
-          for (let j = 0; j < n; j++)
+          for (let j = 0; j < n; j++) {
+            const index = Math.floor((drawn.traffic.length / n) * j);
             ride(
               c,
               t,
-              drawn.traffic,
-              Math.floor((drawn.traffic.length / n) * j),
-              j % 4 === 0 && m.bus > 0,
+              drawn.traffic[index],
+              index,
+              !drawn.buses.length && j === 0 && !!s.bonus.busline,
               night,
+              wet,
             );
+          }
           if (!wet)
             for (let j = 0; j < Math.min(14, n * 3); j++) {
               walker(c, t, drawn.traffic[j % drawn.traffic.length], j);
             }
+        }
+        if (s.pop)
+          drawn.buses.forEach((route, i) =>
+            ride(c, t, route, i, true, night, wet),
+          );
+        if (s.ev === "seatrial" && !wet && m.ports.length) {
+          const [x, y] = point(m.ports[0]);
+          c.save();
+          c.globalCompositeOperation = "lighter";
+          for (let n = 1; n < 20; n++) {
+            const tick = (t * 0.96 + rnd(n * 13)) % 1;
+            c.globalAlpha = 0.8 * (1 - tick) ** 1.8;
+            const v = (rnd(n * 9 + 14) - 0.5) * 39,
+              rise = rnd(n + 3) * 27;
+            let pos = (p) => [x + 13 + v * p, y - 12 - rise * p + 31 * p * p];
+            stroke(
+              c,
+              [pos(tick), pos(tick + 0.05)],
+              n % 2 ? "#ffd269" : "#f7fcff",
+              1.3,
+            );
+          }
+          c.restore();
         }
         if (s.festival && dusk) fireworks(c, t);
         for (let piece of highlight) {
@@ -958,6 +1095,23 @@ const MiraWorld = (() => {
       tools = options;
       o.clearRect(0, 0, W, H);
       if (options.mode === "view") return;
+      if (tools.mode === "inspect" && s.board[tools.sel]?.k === "bus") {
+        const route = M.busRoutes(s, m).find((line) => line.stop === tools.sel);
+        if (route) {
+          const pts = smooth(route.path.map(point));
+          stroke(o, pts, "#002a37a1", 8);
+          stroke(o, pts, "#7dfae2", 3.2, [8, 6]);
+          for (const end of [pts[0], pts.at(-1)]) {
+            o.fillStyle = "#fff6cf";
+            o.beginPath();
+            o.arc(...end, 4, 0, TAU);
+            o.fill();
+          }
+          stroke(o, [pts.at(-1), point(tools.sel)], "#fff4b7", 2.5, [4, 5]);
+          const [x, y] = pts[0];
+          signal(o, x, y + 30, M.pos(route.path[0]) + " 港", "#7af6e0");
+        }
+      }
       for (let a of drawn.alerts) signal(o, ...a);
       grid(
         o,
@@ -989,7 +1143,7 @@ const MiraWorld = (() => {
         s = state;
         light = color;
         off = still;
-        m = M.inspect(s, light === "storm");
+        m = M.inspect(s, light === "storm" || M.isStorm(s));
         drawn = drawCity(base, s, m, light);
         if (flash.length) highlight = flash.map((i) => [i, t]);
         play();

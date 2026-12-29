@@ -56,6 +56,19 @@
       signed(v) +
       "</b>";
   const artStyles = (code) => {
+    if (code.startsWith("shore")) {
+      const i = Number(code.slice(5)),
+        steps = [0.35, 50, 99.65];
+      return (
+        "background-image:url('" +
+        miraURL("shore") +
+        "');background-size:304% 304%;background-position:" +
+        steps[i % 3] +
+        "% " +
+        steps[Math.floor(i / 3)] +
+        "%"
+      );
+    }
     if (code.startsWith("life")) {
       const i = Number(code.slice(4));
       return `background-image:url('${miraURL("life")}');background-size:304% 405%;background-position:${[0.4, 50, 99.7][i % 3]}% ${[0.3, 33.4, 66.55, 99.8][Math.floor(i / 3)]}%`;
@@ -233,7 +246,358 @@
     const body = markup.join("");
     if (dst.innerHTML !== body) dst.innerHTML = body;
   }
+  const limitNames = {
+    home: "住宅の定員",
+    appeal: "入居希望",
+    work: "働き口",
+    energy: "電力",
+    food: "食料",
+  };
+  function binding(limits) {
+    const low = Math.min(...Object.values(limits));
+    return Object.keys(limits).filter((k) => limits[k] === low);
+  }
+  function growthTip() {
+    const first = binding(m.limits)[0],
+      empty = !m.capacity;
+    if (!m.ports.length)
+      return [
+        "港が必要です",
+        "島の手前にある金色の浜辺から、好きな区画を選んでください。",
+        "use-port",
+        "港を選ぶ",
+      ];
+    if (!m.by.road.length)
+      return [
+        "港から道路を延ばしましょう",
+        "港を始点にして、島の内側を終点にします。道沿いに家を建てられます。",
+        "use-road",
+        "道路を引く",
+      ];
+    if (empty && m.built.home)
+      return [
+        "住宅が使えません",
+        "未接続の住宅や、修理待ちの区画を確認しましょう。",
+        "network",
+        "住宅の位置を見る",
+      ];
+    if (empty)
+      return [
+        "道路のそばに住宅を",
+        "港からつながる道路の上下左右に住宅を建て、翌月へ進むと入居が始まります。",
+        "use-home",
+        "住宅を選ぶ",
+      ];
+    const v = {
+      home: [
+        "空きが少なくなります",
+        "住宅を増やすか、今ある平屋を選んで集合住宅へ改良できます。",
+        "use-home",
+        "住宅を増やす",
+      ],
+      appeal: [
+        "入居希望が上限です",
+        "入居希望は住宅の定員、満足度、通学圏、移住支援で変わります。学校は通学圏と雇用の両方に効きます。",
+        "use-school",
+        "学校の候補地を見る",
+      ],
+      work: [
+        "働き口が上限です",
+        "住宅を増やすだけでは人口は伸びません。市場なら働き口が84人分、商業地区なら200人分増えます。",
+        "use-shop",
+        "市場の候補地を見る",
+      ],
+      energy: [
+        "電力が上限です",
+        "発電所は電力を320人分増やします。完成に2か月かかるため、早めの着工がおすすめです。",
+        "use-power",
+        "発電所の候補地を見る",
+      ],
+      food: [
+        "食料が上限です",
+        "市場は食料を210人分増やします。住宅の近くに建てると買い物もしやすくなります。",
+        "use-shop",
+        "市場の候補地を見る",
+      ],
+    };
+    return v[first];
+  }
+  function growth() {
+    const [title, advice, target, cta] = growthTip(),
+      tied = binding(m.limits),
+      locked = !!(s.ev || s.bad);
+    const order = Object.keys(m.limits).sort(
+      (a, b) => m.limits[a] - m.limits[b],
+    );
+    const max = Math.max(1, ...Object.values(m.limits));
+    const bars = order
+      .map(
+        (k) =>
+          `<div class="gauge ${tied.includes(k) ? "tight" : ""}"><span>${limitNames[k]}</span><span class="bars"><i style="width:${(m.limits[k] / max) * 100}%"></i></span><b>${num(m.limits[k])}人</b></div>`,
+      )
+      .join("");
+    const brief = `<div class="citygrid">${stat("現在の人口", num(s.pop) + "人")}${stat("今の条件での見込み", num(m.target) + "人")}</div><h3>${title}</h3><p>${advice}</p>`;
+    modal(
+      "人口の見通し",
+      brief +
+        (m.capacity
+          ? `<div class="limitRows">${bars}</div><p class="hint32">各条件で暮らせる人数に換算。いちばん少ない値が今の見込みです。月ごとに見直します。</p>`
+          : "") +
+        btn(target, cta, "gold full", locked) +
+        (target === "use-shop" && tied.includes("work")
+          ? btn("use-office", "商業地区の候補地を見る", "subtle full", locked)
+          : "") +
+        (m.capacity
+          ? metric(
+              "働き口 / 働ける住民",
+              num(m.jobs) + " / " + num(Math.round(s.pop * 0.58)) + "人",
+            ) +
+            metric("今の条件での月間増減", signed(m.change) + "人") +
+            (s.journey.hold
+              ? metric("家族の入居予約", m.reserved + " / 3人分を確保")
+              : "") +
+            (s.bonus.work
+              ? metric(
+                  "期間限定の雇用",
+                  m.ports.length
+                    ? "＋36人分・残り" + s.bonus.work + "か月"
+                    : "港の復旧待ち",
+                )
+              : "") +
+            "<p>工事の完成、期限のある支援、満足度の変化で結果は前後します。</p>" +
+            btn("coverage", "通勤と生活圏を見る", "subtle full")
+          : "") +
+        (locked ? btn("event", "知らせに戻る", "subtle full") : ""),
+    );
+  }
+  function journeyButton() {
+    const a = M.journeyInfo(s, m);
+    const total = s.journey.visits.reduce((v, n) => v + n, 0);
+    return panelBtn(
+      "journey",
+      a ? a.title : "島民の物語",
+      a
+        ? journeyHint(a)
+        : s.journey.families.length
+          ? "家族の便り " +
+            s.journey.families.length +
+            "世帯　・　見届けた物語 " +
+            total +
+            "件"
+          : "移住・造船・帰島　見届けた物語 " + total + "件",
+    );
+  }
+  function journeyHint(a) {
+    const need = a.checks.find((c) => !c.met);
+    return a.left
+      ? "あと" +
+          a.left +
+          "か月　" +
+          (need
+            ? need.label + " " + need.value + " / " + need.goal + need.unit
+            : "条件達成中")
+      : "判定済み　手紙を待っています";
+  }
+  function familyNotes(i) {
+    const people = M.households(s, m).filter(
+      (f) => i === undefined || f.i === i,
+    );
+    if (!people.length) return "";
+    return (
+      "<h3>家族の便り</h3>" +
+      people
+        .map((f) => {
+          const heading =
+            f.label +
+            "　" +
+            f.age +
+            "歳　・　" +
+            (f.i < 0 ? "仮住まい" : M.pos(f.i) + "の家");
+          return (
+            '<div class="letter32"><b>' +
+            heading +
+            "</b><small>" +
+            M.when(f.at) +
+            "に移住</small><p>「" +
+            f.voice +
+            "」</p>" +
+            (f.tool
+              ? btn(
+                  "use-" + f.tool,
+                  M.types[f.tool].name + "の場所を選ぶ",
+                  "subtle full",
+                  !!(s.ev || s.bad),
+                )
+              : "") +
+            (i === undefined && f.i >= 0
+              ? btn("locate-" + f.i, "家を地図で見る", "subtle full")
+              : "") +
+            "</div>"
+          );
+        })
+        .join("") +
+      '<p class="hint32">移住した家族の便りは、島に暮らす間、最長30年届きます。</p>'
+    );
+  }
+  function journey() {
+    const j = s.journey,
+      a = M.journeyInfo(s, m),
+      block = !!(s.ev || s.bad);
+    let body = "";
+    if (a) {
+      const choice = M.Tales[a.id].choices[j.track];
+      body =
+        scene(M.Tales[a.id].art, "widePhoto") +
+        "<h3>" +
+        choice.text +
+        "</h3>" +
+        "<p>" +
+        M.when(j.due) +
+        "の街で判定　" +
+        (a.left ? "あと" + a.left + "か月" : "判定済み") +
+        "</p>" +
+        a.checks
+          .map((c) =>
+            metric(
+              c.label,
+              `<span class="${c.met ? "positive" : "pendingGoal"}">${c.met ? "✓ " : ""}${c.value} / ${c.goal}${c.unit}</span>`,
+            ),
+          )
+          .join("");
+      if (j.result < 0) {
+        const need = a.checks.find((c) => !c.met),
+          key = need?.tool;
+        if (key === "upgrade")
+          body +=
+            "<p>桟橋を選び「詳細・改良」から旅客港にできます。</p>" +
+            btn(
+              m.by.port.length ? "locate-" + m.by.port[0] : "use-port",
+              "港を見る",
+              "gold full",
+              block,
+            );
+        else if (key)
+          body += btn(
+            "use-" + key,
+            M.types[key].name + "の場所を選ぶ",
+            "gold full",
+            block,
+          );
+        else
+          body +=
+            '<div class="notice">条件を満たしています。約束の月まで、この状態を保ちましょう。</div>';
+        if (a.id === "suitcases") {
+          if (key === "home" && !block) {
+            // Extending a house outside the requested area can lower coverage.
+            const service = j.track ? "shop" : "clinic";
+            const site = m.profile
+              .filter(
+                (h) =>
+                  h.services.includes(service) &&
+                  s.board[h.i].l < M.types.home.max,
+              )
+              .sort((a, b) => a.cap - b.cap)[0];
+            if (site) {
+              const p = M.plan(s, "up", site.i);
+              const rise = site.cap === 90 ? 140 : 290;
+              body += btn(
+                "locate-" + site.i,
+                "<b>" +
+                  M.pos(site.i) +
+                  " の住宅を地図で見る</b><small>" +
+                  (j.track ? "買い物圏" : "医療圏") +
+                  "内　改良で＋" +
+                  rise +
+                  "人分・" +
+                  money(p.cost) +
+                  "</small>",
+                "list",
+              );
+            }
+          }
+          const help = j.hold
+            ? m.reserved === 3
+              ? "家族のために3人分を確保中。約束の日に自動で解除します。"
+              : "確保中 " +
+                m.reserved +
+                " / 3人分。住宅を増やすか改良すると、空きができた順に確保します。"
+            : "約束の月に空きが3人分必要です。予約を入れると、空きができた順に家族の分を確保します。";
+          body +=
+            "<p>" +
+            help +
+            "</p>" +
+            btn(
+              "reserve",
+              j.hold ? "予約を取り消す" : "家族3人分の空きを予約",
+              j.hold ? "subtle full" : "gold full",
+              block,
+            );
+        }
+
+        body += btn("coverage", "生活圏を確認する", "subtle full");
+      } else if (block) body += btn("event", "届いた知らせを見る", "gold full");
+    }
+    body +=
+      familyNotes() +
+      "<h3>これまでの物語</h3>" +
+      M.journeys
+        .map(
+          (arc, i) =>
+            `<div class="journeyLog">${scene(M.Tales[arc.id].art, "scrap")}<div><b>${arc.title}</b><small>${j.visits[i] ? j.visits[i] + "件のうち " + j.wins[i] + "件で約束を実現" : ["人口35人から", "人口80人から", "人口100人から・学校が必要"][i]}</small></div></div>`,
+        )
+        .join("") +
+      "<p>最初の住民が来てから1年余りで、少しずつ相談が届きます。複数の相談があるときは、まだ見ていない物語を優先します。</p>" +
+      btn("photos", "島の写真帳を開く", "subtle full");
+    modal(a?.title || "島民の物語", body);
+  }
+  function tripReport() {
+    const routes = M.busRoutes(s, M.isStorm(s) ? M.inspect(s, true) : m);
+    const bus = routes
+      .map(({ stop, path }) =>
+        panelBtn(
+          "locate-" + stop,
+          M.pos(path[0]) +
+            " 港　↔　" +
+            M.pos(stop) +
+            " " +
+            M.label(s.board[stop]),
+          "片道 " + (path.length - 1) + "区画　・　地図で見る",
+        ),
+      )
+      .join("");
+    return (
+      "<h3>港とバス停を結ぶ路線</h3>" +
+      (s.bonus.busline
+        ? "<p>臨時便の支援は残り" + s.bonus.busline + "か月です。</p>"
+        : "") +
+      (bus || "<p>現在、港から通える常設のバス停はありません。</p>")
+    );
+  }
+
   function outlookText(p) {
+    if (!p?.ok || (p.why && p.k !== "sleep")) return "";
+    const kind = p.k === "up" ? s.board[p.i]?.k : p.k;
+    if (
+      ["shop", "home", "power", "office", "port", "road"].includes(kind) &&
+      m.capacity
+    ) {
+      const f = M.forecast(s, p, m);
+      if (f && (f.to !== f.from || f.homes || f.jobs)) {
+        const reach = kind === "shop" ? M.outlook(s, p) : null;
+        const result =
+          f.to === f.from
+            ? "人のまま・" + limitNames[binding(f.limits)[0]] + "が上限"
+            : " → " + num(f.to) + "人";
+        return (
+          "人口の目安 " +
+          num(f.from) +
+          result +
+          (reach && reach.from !== reach.to
+            ? "　買い物圏 " + reach.from + "→" + reach.to + "%"
+            : "")
+        );
+      }
+    }
     const look = M.outlook(s, p);
     if (!look || !look.houses.length || (p.why && p.k !== "sleep")) return "";
     const months = M.types[p.k]?.delay;
@@ -319,7 +683,14 @@
     if (M.isStorm(s)) return "storm";
     return s.ev.startsWith("eve") ||
       s.festival ||
-      ["bus", "festival", "tower"].includes(s.ev) ||
+      [
+        "bus",
+        "festival",
+        "tower",
+        "nextboat",
+        "homecoming",
+        "seatrial",
+      ].includes(s.ev) ||
       [3, 9].includes(M.month(s.t))
       ? "twilight"
       : "bay";
@@ -424,6 +795,14 @@
       body = M.requests[s.accepted][1];
       tag = "約束中　" + s.kept + " / 3か月";
     }
+    const journey = M.journeyInfo(s, m);
+    if (journey && ((tab === "people" && s.accepted < 0) || tab === "build")) {
+      title = journey.title;
+      body = journeyHint(journey);
+      img = M.Tales[journey.id].art;
+      tag = "島民の物語　／　" + M.when(s.journey.due) + "に判定";
+      go = "journey";
+    }
     if (s.alert) {
       img = "chapter9";
       title = "再建まであと" + (6 - s.alert) + "か月";
@@ -447,7 +826,7 @@
       tag = "臨時評議会";
     }
     $("lead").innerHTML =
-      `<button class="art" data-go="${go}">${scene(img, img.startsWith("life") ? "letterSheet" : "letterScene")}<div class="text"><small>${tag}</small><h1>${title}</h1><p>${body}</p></div></button>`;
+      `<button class="art" data-go="${go}">${scene(img, /^(life|shore)/.test(img) ? "letterSheet" : "letterScene")}<div class="text"><small>${tag}</small><h1>${title}</h1><p>${body}</p></div></button>`;
   }
   function stats() {
     const format = (i, title, n, u, action, cls = "") =>
@@ -465,7 +844,7 @@
           "</small></b>",
       );
     $("stats").innerHTML =
-      format("population", "人口", num(s.pop), "人", "tab-people") +
+      format("population", "人口", num(s.pop), "人", "growth") +
       format(
         "money",
         "資金",
@@ -520,6 +899,13 @@
   function cityPanel() {
     return (
       `<div class="citygrid">${stat("収容人数", s.pop + " / " + m.capacity)}${stat("働き口", num(m.jobs) + "人分")}${stat("電力の供給 / 需要", m.power + " / " + m.load)}${stat("食料の供給 / 需要", m.supply + " / " + s.pop)}</div>` +
+      panelBtn(
+        "growth",
+        "人口の見通し",
+        m.capacity
+          ? "見込み " + num(m.target) + "人　" + growthTip()[0]
+          : growthTip()[0],
+      ) +
       panelBtn("budget", "予算と税率", "月の収支・物価の推移・税率の変更") +
       panelBtn("safety", "避難路と防災", "高潮時の通行止めと利用できる施設") +
       panelBtn("storage", "備蓄と緊急支援", "移動電源車と緊急交付金") +
@@ -535,9 +921,9 @@
         "達成 " + s.done.length + "件　事業 " + s.project + "件",
       ) +
       panelBtn(
-        "samples",
+        "otherSamples",
         "ほかの街を見る",
-        "開拓中の村、港町、都市、台風の見本",
+        "三人家族の移住、人口145人の壁など8つの見本",
       )
     );
   }
@@ -699,7 +1085,13 @@
       title =
         (pending.desc || "建設できません") +
         "　" +
-        (pending.cost ? money(pending.cost) : "");
+        (pending.cost ? money(pending.cost) : "") +
+        (pending.ok &&
+        M.types[pending.k]?.delay &&
+        ["shop", "power", "office"].includes(pending.k) &&
+        m.capacity
+          ? "・" + M.types[pending.k].delay + "か月"
+          : "");
       sub =
         outlookText(pending) ||
         pending.why ||
@@ -727,6 +1119,17 @@
     } else if (mode === "inspect" && b) {
       title = M.pos(sel) + "　" + M.label(b);
       sub = status(sel);
+      if (b.k === "bus") {
+        const line = M.busRoutes(s, M.isStorm(s) ? M.inspect(s, true) : m).find(
+          (f) => f.stop === sel,
+        );
+        if (line)
+          sub =
+            M.pos(line.path[0]) +
+            " 港まで片道 " +
+            (line.path.length - 1) +
+            "区画";
+      }
       actions = btn("cancel", "閉じる") + btn("detail", "詳細・改良", "gold");
     } else if (mode === "road") {
       title = anchor < 0 ? "道路の始点を選ぶ" : "道路の終点を選ぶ";
@@ -765,6 +1168,16 @@
         s.news && tab === "build"
           ? g[1]
           : "建物を押すと、詳細や改良を確認できます。";
+      const advice = M.journeyInfo(s, m);
+      if (advice && tab === "build" && !s.news) {
+        title = advice.title;
+        sub = journeyHint(advice);
+        actions = btn("journey", "条件を見る", "subtle");
+      } else if (s.pop && m.change <= 0 && !s.news && !m.busy) {
+        title = "人口 " + num(s.pop) + "人　" + growthTip()[0];
+        sub = "今の条件での見込み " + num(m.target) + "人";
+        actions = btn("growth", "見通し", "subtle");
+      }
       if (m.inactive.length) {
         title = "港につながっていない区画　" + m.inactive.length + "件";
         sub = "道路をつなぐと稼働します。";
@@ -916,6 +1329,17 @@
             .join("、") || "なし",
         ) +
         metric("高潮への備え", h.safe ? "あり" : "低地・避難先なし");
+    if (b.k === "bus") {
+      const line = M.busRoutes(s, M.isStorm(s) ? M.inspect(s, true) : m).find(
+        (f) => f.stop === i,
+      );
+      if (line)
+        info +=
+          metric(
+            "路線バス",
+            M.pos(line.path[0]) + " 港まで " + (line.path.length - 1) + "区画",
+          ) + btn("locate-" + i, "路線を地図で見る", "subtle full");
+    }
     if (a.jobs) info += metric("働き口", a.jobs * b.l + "人分");
     for (let name of ["repair", "up", "sleep", "clear"]) {
       let p = M.plan(s, name, i);
@@ -926,7 +1350,11 @@
           p.desc +
           (p.cost ? "　" + money(p.cost) : "") +
           "</b><small>" +
-          esc(p.why || (name === "up" ? "確認してから決定します。" : "")) +
+          esc(
+            p.why ||
+              outlookText(p) ||
+              (name === "up" ? "確認してから決定します。" : ""),
+          ) +
           "</small>",
         "list",
         !p.ok,
@@ -1007,18 +1435,31 @@
       p = M.activeWho(s, m, e.who);
     const rename = (t) => namesAt(t, s.t);
     let msg = rename(e.text);
+    const arc = M.journeys.find((a) => a.id === s.ev);
+    const end = M.journeyInfo(s, m);
+    const ending = end?.ends.includes(s.ev)
+      ? end.checks
+          .map((c) => c.label + " " + c.value + " / " + c.goal + c.unit)
+          .join("　") + (s.ev === "seashell" ? "　家族3人が入居" : "")
+      : "";
     const notice =
-      s.ev === "storm" || s.ev === "rescue"
-        ? "防災 " +
-          m.safety +
-          "　／　通行止め " +
-          M.inspect(s, true).cuts.size +
-          "区画　／　防災57で広域支援"
-        : s.ev.startsWith("eve")
-          ? "台風は来月です。今の防災は" + m.safety + "です。"
-          : s.ev === "yard"
-            ? "ここで決めた港の用途は今後の出来事につながります。"
-            : "";
+      ending ||
+      (arc
+        ? "約束は" +
+          arc.months +
+          "か月後に判定。「住民」で条件を確認できます。" +
+          (arc.id === "suitcases" ? "家族の入居枠も予約できます。" : "")
+        : s.ev === "storm" || s.ev === "rescue"
+          ? "防災 " +
+            m.safety +
+            "　／　通行止め " +
+            M.inspect(s, true).cuts.size +
+            "区画　／　防災57で広域支援"
+          : s.ev.startsWith("eve")
+            ? "台風は来月です。今の防災は" + m.safety + "です。"
+            : s.ev === "yard"
+              ? "ここで決めた港の用途は今後の出来事につながります。"
+              : "");
     const gear =
       ["storm", "heat", "fire"].includes(s.ev) && s.t >= s.powerAt
         ? btn("storage", "備蓄を見る　／　移動電源車　防災＋20", "subtle full")
@@ -1027,7 +1468,7 @@
       .map((c) =>
         btn(
           "decision-" + c.i,
-          `<div class="row"><b>${c.text}</b><span>›</span></div><small class="${c.need ? "blocked" : ""}">${c.need || "資金 " + signed(c.cash) + "万　満足度 " + signed(c.mood) + "　信頼 " + signed(c.rel) + (c.months ? "　・ " + c.months + "か月" : "")}</small>`,
+          `<div class="row"><b>${c.text}</b><span>›</span></div>${arc ? `<small class="milestone">${arc.tracks[c.i].map(([, name, n, unit]) => name + n + unit).join(" ＋ ")}</small>` : e.art.startsWith("shore") ? '<small class="milestone">' + c.result + "</small>" : ""}<small class="${c.need ? "blocked" : ""}">${c.need || "資金 " + signed(c.cash) + "万　満足度 " + signed(c.mood) + "　信頼 " + signed(c.rel) + (c.months ? "　・ " + c.months + "か月" : "")}</small>`,
           "option",
           !!c.need,
         ),
@@ -1035,7 +1476,12 @@
       .join("");
     modal(
       rename(e.title),
-      btn("zoomPhoto", scene(e.art) + "<span>写真を拡大</span>", "zoomPhoto") +
+      btn(
+        "zoomPhoto",
+        scene(e.art, e.art.startsWith("shore") ? "evArt shore" : "evArt") +
+          "<span>写真を拡大</span>",
+        "zoomPhoto",
+      ) +
         `<div class="who">${face(e.who)}<div><strong>${p.name}</strong>　${p.role}<small>　${M.when(s.t)}</small></div></div><p style="margin-top:10px">${msg}</p>${notice ? '<div class="notice">' + notice + "</div>" : ""}${gear}<div class="choices">${choices}</div>`,
     );
   }
@@ -1048,7 +1494,7 @@
     mode = "inspect";
     redraw();
     remember();
-    if (tab !== "build") say(s.news, 4300);
+    if (tab !== "build" || s.journey.active >= 0) say(s.news, 4300);
   }
 
   function promiseCard(i) {
@@ -1107,6 +1553,8 @@
       (d.away ? "　仮住まい " + num(d.away) + "人" : "") +
       "</p>" +
       intro +
+      journeyButton() +
+      btn("growth", "人口の見通し　→", "subtle full") +
       btn("coverage", "生活圏と通勤を確認　→", "subtle full") +
       [i, ...M.lives.map((_, j) => j).filter((j) => j !== i)]
         .map(personCard)
@@ -1173,7 +1621,8 @@
       d.adult +
       "人　高齢者 " +
       d.elder +
-      "人</p>"
+      "人</p>" +
+      familyNotes(i)
     );
   }
   function portAction() {
@@ -1222,6 +1671,7 @@
           m.jobs + " / " + Math.round(s.pop * 0.58) + "人",
         ) +
         metric("今の条件で見込める人口", num(m.target) + "人") +
+        tripReport() +
         btn("network", "施設ごとの状態を見る", "subtle full"),
     );
   }
@@ -1389,9 +1839,30 @@
     ["台風上陸", "高潮と海岸道路の冠水", 1],
     ["港の夏祭り", "花火と夜景", 3],
     ["海を越える救援", "高架道路と防災の備え", 3],
+    ["三人家族の移住", "半年で住まいを整える", 1],
+    ["人口145人の壁", "住宅と働き口を比べる", 1],
   ];
   function preset(i) {
     let a = M.example(samples[i][2]);
+    if (i === 6) {
+      for (let n = 0; n < 36; n++) {
+        M.tick(a);
+        if (a.ev === "suitcases") break;
+        if (a.ev) M.decide(a, M.choices(a).find((c) => !c.need).i);
+      }
+    }
+    if (i === 7) {
+      a = M.start();
+      M.build(a, "port", M.tile(6, 8));
+      M.build(a, "road", M.tile(6, 1), M.tile(6, 8));
+      for (const y of [2, 4, 6]) M.build(a, "home", M.tile(5, y));
+      for (let n = 0; n < 36; n++) {
+        M.tick(a);
+        if (a.ev) M.decide(a, M.choices(a).find((c) => !c.need).i);
+      }
+      a.news = "";
+      a.cash = 1800;
+    }
     if (i === 3) {
       a.ev = "storm";
       a.climate = "storm";
@@ -1463,14 +1934,14 @@
         "　／　独立までの半年　›</a>";
     modal(
       "澪の共和国",
-      `<p>港から育つ島　／　v0.3.1</p>${sample ? panelBtn("return", "自分の島へ戻る") : ""}${panelBtn("guide", "遊び方", "建設、月の進め方、財政再建")}${panelBtn("samples", "街の見本", "小さな集落、都市、夏祭り、台風")}${panelBtn("lab", "演出を確認", "船、飛行機、街の人、車、雨、花火")}${panelBtn("eco", eco ? "演出を動かす" : "演出を止めて省電力にする")}${panelBtn("saveMenu", "セーブデータの管理", "手元のファイルに保存・復元")}${old}${panelBtn("reset", sample ? "見本を最初から試す" : "無人島からやり直す")}`,
+      `<p>港から育つ島　／　v0.3.2</p>${sample ? panelBtn("return", "自分の島へ戻る") : ""}${panelBtn("guide", "遊び方", "建設、月の進め方、財政再建")}${panelBtn("samples", "街の見本", "移住の相談、人口145人の壁、夏祭り、台風")}${panelBtn("lab", "演出を確認", "船、飛行機、街の人、車、雨、花火")}${panelBtn("eco", eco ? "演出を動かす" : "演出を止めて省電力にする")}${panelBtn("saveMenu", "セーブデータの管理", "手元のファイルに保存・復元")}${old}${panelBtn("reset", sample ? "見本を最初から試す" : "無人島からやり直す")}`,
     );
   }
   function guide() {
     modal(
       "島の育て方",
       scene("chapter0") +
-        `<h3>まず、港と一本の道</h3><p>建設で港を選び、金色の浜辺を押して決定します。最初の港がそのまま道路の始点になります。山の方へ3区画ほど離れた所を押し、「敷設する」で道を造ります。道は続けて延ばせます。</p><h3>最初の住民を迎える</h3><p>住宅を選び、道のすぐ横の緑色の区画を押して建設します。斜めはつながりません。「翌月へ」で住民が引っ越してきます。手動なら建設中に時間は進みません。自動なら1か月を2〜30秒から選べます。</p><h3>好きな場所で育てる</h3><p>道路は始点と終点を押すか、ドラッグして敷きます。角を曲げる場所で区切れば経路を指定できます。病院や学校などの建設前に、使える住宅は緑、圏外は橙の破線で示します。割合は現在の住宅定員を基準にした見込みです。住民タブで地図の顔を押すと相談を聞けます。約束は1年以内に3か月続けて達成しましょう。＋で拡大し、十字矢印のボタンとドラッグで移動できます。「調査」で建物を押すと改良・修理・休止・撤去を選べます。改良で住宅を高層化し、道路を高架化できます。</p><h3>島の暮らしを続ける</h3><p>人口には住宅、雇用、電力、食料が影響します。住民の希望と暮らしの範囲を見ながら税率や施設を調整します。30年で島の働き手が次の世代に交代します。資金が赤字か満足度12以下の月が6か月続くと評議会が交代しますが、街は残せます。</p><h3>時間と記録</h3><p>相談、メニュー、建設の選択、別のタブへの移動で自動進行が止まります。月をまたぐ前の建設は16件まで戻せます。記録には直近60件の出来事と10年分の月次推移、30年分の決算が残ります。</p>` +
+        `<h3>まず、港と一本の道</h3><p>建設で港を選び、金色の浜辺を押して決定します。最初の港がそのまま道路の始点になります。山の方へ3区画ほど離れた所を押し、「敷設する」で道を造ります。道は続けて延ばせます。</p><h3>最初の住民を迎える</h3><p>住宅を選び、道のすぐ横の緑色の区画を押して建設します。斜めはつながりません。「翌月へ」で住民が引っ越してきます。手動なら建設中に時間は進みません。自動なら1か月を2〜30秒から選べます。</p><h3>好きな場所で育てる</h3><p>道路は始点と終点を押すか、ドラッグして敷きます。角を曲げる場所で区切れば経路を指定できます。病院や学校などの建設前に、使える住宅は緑、圏外は橙の破線で示します。割合は現在の住宅定員を基準にした見込みです。住民タブで地図の顔を押すと相談を聞けます。約束は1年以内に3か月続けて達成しましょう。＋で拡大し、十字矢印のボタンとドラッグで移動できます。「調査」で建物を押すと改良・修理・休止・撤去を選べます。改良で住宅を高層化し、道路を高架化できます。</p><h3>住宅を増やしても人が来ないとき</h3><p>画面上の「人口」を押すと、住宅・入居希望・働き口・電力・食料ごとに何人まで暮らせるかを比較できます。建設時に出る人口の目安は、その建物が完成し、ほかの条件が同じときに時間をかけて近づく人数です。</p><h3>島民の物語</h3><p>移住、造船、帰島の相談は、半年から1年後の街によって結末が変わります。「住民」で期限と条件を確認できます。移住の家族には3人分の空きを予約できます。迎えた家族は住んでいる家からもたどれます。バスの路線は「住民」の「生活圏と通勤」から地図で確認できます。</p><h3>島の暮らしを続ける</h3><p>住民の希望と暮らしの範囲を見ながら税率や施設を調整します。30年で島の働き手が次の世代に交代します。資金が赤字か満足度12以下の月が6か月続くと評議会が交代しますが、街は残せます。</p><h3>時間と記録</h3><p>相談、メニュー、建設の選択、別のタブへの移動で自動進行が止まります。月をまたぐ前の建設は16件まで戻せます。記録には直近60件の出来事と10年分の月次推移、30年分の決算が残ります。</p>` +
         btn("close", "島に戻る", "gold full"),
     );
   }
@@ -1624,9 +2095,11 @@
     const [op, param] = action.split("-"),
       i = Number(param);
     switch (op) {
+      case "otherSamples":
+        pickSamples();
+        break;
       case "samples":
-        if (sample && action === "samples" && !pop.open && tab !== "city")
-          jump(-1);
+        if (sample && action === "samples" && !pop.open) jump(-1);
         else pickSamples();
         break;
       case "return":
@@ -1646,6 +2119,20 @@
         break;
       case "goals":
         goals();
+        break;
+      case "growth":
+        growth();
+        break;
+      case "reserve":
+        if (M.reserve(s)) {
+          forget();
+          redraw();
+          remember();
+          journey();
+        }
+        break;
+      case "journey":
+        journey();
         break;
       case "network":
         network();
@@ -1807,8 +2294,21 @@
         mode = "inspect";
         resetSelection();
         sel = i;
+        hover = -1;
         z = 1.95;
         [cx, cy] = W.point(i);
+        if (s.board[i]?.k === "bus") {
+          const line = M.busRoutes(
+            s,
+            M.isStorm(s) ? M.inspect(s, true) : m,
+          ).find((f) => f.stop === i);
+          if (line) {
+            const [x, y] = W.point(line.path[0]);
+            cx = (cx + x) / 2;
+            cy = (cy + y) / 2 + (small() ? 78 : 0);
+            z = 1.42;
+          }
+        }
         camera();
         planBar();
         window.scrollTo(0, 0);

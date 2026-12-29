@@ -1096,8 +1096,9 @@ body.fullview .mapLeft {
     font-size: 12px;
     min-height: 36px;
   }
-  .cta {
-    max-width: 52%;
+  #plan .cta {
+    flex-wrap: nowrap;
+    max-width: none;
   }
   #balloon {
     top: 17%;
@@ -1519,4 +1520,78 @@ body.fullview .mapLeft {
   .scraps small {
     padding: 0 8px;
   }
+}
+.evArt.shore {
+  aspect-ratio: 16/9;
+}
+.limitRows {
+  margin: 17px 0 6px;
+}
+.gauge {
+  display: grid;
+  align-items: center;
+  grid-template-columns: 5.4em 1fr minmax(5em, auto);
+  gap: 12px;
+  padding: 5px 0;
+  font-size: 14px;
+}
+.gauge b {
+  text-align: right;
+}
+.gauge .bars {
+  margin: 0;
+  height: 7px;
+}
+.gauge.tight,
+.pendingGoal,
+.option .milestone {
+  color: var(--gold);
+}
+.tight .bars i {
+  background: var(--gold);
+}
+.hint32,
+.journeyLog small {
+  display: block;
+  color: var(--pale);
+  font-size: 12px;
+}
+.journeyLog {
+  display: flex;
+  align-items: center;
+  gap: 14px;
+  border-top: 1px solid var(--line);
+  padding: 10px 0;
+}
+.journeyLog .scrap {
+  flex: none;
+  width: 28%;
+  margin: 0;
+  border-radius: 8px;
+}
+@media (max-width: 400px) {
+  .gauge {
+    font-size: 13px;
+    gap: 8px;
+  }
+  .journeyLog {
+    gap: 9px;
+  }
+}
+.letter32 {
+  margin-top: 10px;
+  padding: 14px;
+  border: 1px solid #b8dec833;
+  border-radius: 12px;
+  background: linear-gradient(150deg, #214355, #133039);
+}
+.letter32 b {
+  color: var(--gold);
+}
+.letter32 small {
+  display: block;
+  color: var(--pale);
+}
+.letter32 p {
+  margin: 0.75em 0 0.1em;
 }
