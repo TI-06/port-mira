@@ -156,7 +156,7 @@ test("住民との約束は3か月の実績。期限切れと世代交代を確�
   const d = M.distribute(s, M.inspect(s));
   assert.equal(d.away + d.child + d.elder + d.adult, s.pop);
 });
-test("再開発で6種類の前夜を再現し、42場面すべてに選択可能な対応と画像あり", () => {
+test("再開発で6種類の前夜を再現し、44場面すべてに選択可能な対応と画像あり", () => {
   let joined = new Set();
   for (let port = 0; port < 3; port++)
     for (let pick = 0; pick < 2; pick++) {
@@ -182,7 +182,7 @@ test("再開発で6種類の前夜を再現し、42場面すべてに選択可�
       assert.equal(s.ev, "yard");
     }
   assert.equal(joined.size, 6);
-  assert.equal(Object.keys(M.Tales).length, 42);
+  assert.equal(Object.keys(M.Tales).length, 44);
   for (const [id, e] of Object.entries(M.Tales)) {
     const img = e.art.startsWith("shore")
       ? "shore"

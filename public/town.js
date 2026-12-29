@@ -1072,6 +1072,7 @@ const Island = (() => {
     const families = s.journey.families;
     if (!families.length) return;
     const living = households(s, m);
+    let nextStory = "";
     for (const f of living) {
       const elapsed = s.t - f.at;
       const milestone = {
@@ -1086,7 +1087,14 @@ const Island = (() => {
           f.voice,
           elapsed === 156 ? "shore6" : "shore1",
         );
+      if (!nextStory && !s.after) {
+        if (elapsed === 84 && !s.seen.includes("family_school"))
+          nextStory = "family_school";
+        if (elapsed === 156 && !s.seen.includes("family_work"))
+          nextStory = "family_work";
+      }
     }
+    if (nextStory) s.after = nextStory;
     s.journey.families = living.map(({ i, name, track, at }) => ({
       i,
       name,

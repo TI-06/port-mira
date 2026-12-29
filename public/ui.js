@@ -413,12 +413,24 @@
             f.age +
             "歳　・　" +
             (f.i < 0 ? "仮住まい" : M.pos(f.i) + "の家");
+          const next =
+            f.age < 6
+              ? "6歳で通学が始まります"
+              : f.age < 12
+                ? "12歳で島の進路を考えます"
+                : f.age < 18
+                  ? "18歳で最初の仕事を選びます"
+                  : f.age < 30
+                    ? "30歳まで島の便りが届きます"
+                    : "次の世代へ暮らしがつながります";
           return (
             '<div class="letter32"><b>' +
             heading +
             "</b><small>" +
             M.when(f.at) +
-            "に移住</small><p>「" +
+            "に移住　・　" +
+            next +
+            "</small><p>「" +
             f.voice +
             "」</p>" +
             (f.tool
@@ -1934,7 +1946,7 @@
         "　／　独立までの半年　›</a>";
     modal(
       "澪の共和国",
-      `<p>港から育つ島　／　v0.3.2</p>${sample ? panelBtn("return", "自分の島へ戻る") : ""}${panelBtn("guide", "遊び方", "建設、月の進め方、財政再建")}${panelBtn("samples", "街の見本", "移住の相談、人口145人の壁、夏祭り、台風")}${panelBtn("lab", "演出を確認", "船、飛行機、街の人、車、雨、花火")}${panelBtn("eco", eco ? "演出を動かす" : "演出を止めて省電力にする")}${panelBtn("saveMenu", "セーブデータの管理", "手元のファイルに保存・復元")}${old}${panelBtn("reset", sample ? "見本を最初から試す" : "無人島からやり直す")}`,
+      `<p>港から育つ島　／　v0.3.3</p>${sample ? panelBtn("return", "自分の島へ戻る") : ""}${panelBtn("guide", "遊び方", "建設、月の進め方、財政再建")}${panelBtn("samples", "街の見本", "移住の相談、人口145人の壁、夏祭り、台風")}${panelBtn("lab", "演出を確認", "船、飛行機、街の人、車、雨、花火")}${panelBtn("eco", eco ? "演出を動かす" : "演出を止めて省電力にする")}${panelBtn("saveMenu", "セーブデータの管理", "手元のファイルに保存・復元")}${old}${panelBtn("reset", sample ? "見本を最初から試す" : "無人島からやり直す")}`,
     );
   }
   function guide() {

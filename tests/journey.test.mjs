@@ -226,6 +226,21 @@ test("家族の年齢、通学、引っ越しと世代交代。居住人数と�
   assert.ok(!s.journey.families.some((f) => f.at === at));
   assert.ok(s.generation > 1);
 });
+test("家族の12歳と18歳の節目で暮らしの相談が続き、選択後も保存できる", () => {
+  const s = scenario(M.journeys[0], 0, true);
+  M.decide(s, 1);
+  const found = new Set();
+  for (let n = 0; n < 190; n++) {
+    if (s.ev === "family_school" || s.ev === "family_work") {
+      found.add(s.ev);
+      assert.ok(M.choices(s).filter((c) => !c.need).length >= 2);
+      assert.ok(M.decide(s, M.choices(s).find((c) => !c.need).i));
+      assert.deepEqual(restored(s), s);
+    }
+    play(s);
+  }
+  assert.deepEqual([...found].sort(), ["family_school", "family_work"]);
+});
 test("満室に近い住宅は予約で3人分を維持。予約と取消は既存の入居者や残高を変えない", () => {
   const town = () => {
     const s = base();
