@@ -1,0 +1,63 @@
+<!doctype html>
+<html lang="ja">
+  <head>
+    <meta charset="utf-8" />
+    <meta name="theme-color" content="#091c28" />
+    <meta
+      name="description"
+      content="港の造船所を残すか、公園に変えるか。架空の島国ミラの首相として、独立記念日までの半年を描く国家経営ゲーム。"
+    />
+    <meta name="viewport" content="width=device-width,initial-scale=1" />
+    <title>澪の共和国 ｜ PORT MIRA</title>
+    <link rel="stylesheet" href="./style.css" />
+    <script defer src="./game.js"></script>
+    <script defer src="./ui.js"></script>
+  </head>
+  <body>
+    <header>
+      <strong>澪の共和国</strong>
+      <div id="stats"></div>
+      <button id="light">省電力</button>
+    </header>
+    <main>
+      <section id="sea">
+        <div class="maphead row">
+          <b>首都　ポートミラ</b><small id="date"></small>
+        </div>
+        <button id="watch">街を眺める</button>
+        <div id="island"></div>
+        <div class="jet" aria-hidden="true">✈</div>
+        <svg class="ship" aria-hidden="true" viewBox="0 0 60 24">
+          <path fill="#ffffff88" d="M0 24L32 15L22 14Z" />
+          <path
+            fill="#fff"
+            d="M17 13L56 5L48 14L24 19Z M25 12L27 5L42 2L45 9Z"
+          />
+          <path stroke="#285473" stroke-width="3" d="M28 9L40 6" />
+        </svg>
+        <div id="pins"></div>
+        <footer id="news"></footer>
+      </section>
+      <aside>
+        <article id="eventbox" aria-live="polite"></article>
+        <nav>
+          <button id="stock">備蓄庫</button
+          ><button id="history">国の記録</button
+          ><button id="help">遊び方</button>
+        </nav>
+      </aside>
+    </main>
+    <dialog id="pop" aria-labelledby="dialog-title">
+      <button id="close">閉じる ×</button>
+      <h2 id="dialog-title"></h2>
+      <div id="details"></div>
+    </dialog>
+    <template id="guide"
+      >あなたは島国ミラの新首相。4〜9月の6か月、毎月一つの政策を選びます。国庫は億単位、支持率と防災の上限は100。どれかが0以下になると終了します。
+      <hr />
+      港湾区の選択で6月の物語が変わります。8月は防災50が分かれ目。備蓄庫は月を進めずに使えます。
+      <hr />
+      保存可能なブラウザでは決定ごとに自動保存。端末間の引き継ぎはありません。「国の記録」から最初に戻れます。</template
+    >
+  </body>
+</html>
