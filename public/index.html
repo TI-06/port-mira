@@ -4,8 +4,8 @@
 <meta name="theme-color" content="#081f2d">
 <meta name="description" content="無人島ミラで港を造り、道を通し、暮らしを育てる。住民の声を聴きながら、自分のペースで遊べる島国経営ゲーム。">
 <title>澪の共和国 ｜ 港から育つ島</title>
-<link rel="stylesheet" href="./style.css">
-<script defer src="./events.js"></script><script defer src="./town.js"></script><script defer src="./world.js"></script><script defer src="./ui.js"></script>
+<link rel="stylesheet" href="./style.css?v=0.3.1">
+<script defer src="./events.js?v=0.3.1"></script><script defer src="./town.js?v=0.3.1"></script><script defer src="./world.js?v=0.3.1"></script><script defer src="./ui.js?v=0.3.1"></script>
 </head>
 <body>
 <header>
@@ -37,7 +37,7 @@
    <div class="row"><select id="film" aria-label="演出の選択"><option value="bay">港と街の一日</option><option value="bus">通勤とバス</option><option value="twilight">夕暮れの街</option><option value="festival">港の花火</option><option value="storm">台風と避難灯</option></select><button id="pause" data-go="pause">一時停止</button><select aria-label="演出の速度" id="rate"><option value=".25">0.25倍</option><option value=".5">0.5倍</option><option value="1" selected>1倍</option><option value="2">2倍</option><option value="4">4倍</option></select></div>
    <div class="row"><input type="range" id="seek" min="0" max="32" step=".05" value="0" aria-label="再生位置"><output id="second">0 秒</output></div>
  </div>
- <div id="loading">ミラ島を描いています…</div>
+ <div id="loading"><div>ミラ島を描いています…<a class="retry" href="">通信が止まったら再読み込み</a></div></div>
 </section>
 <aside>
  <div id="lead"></div>

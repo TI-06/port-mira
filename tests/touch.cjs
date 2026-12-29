@@ -76,8 +76,26 @@ const { chromium } = require("playwright"),
       await wait(275);
       await tap("confirm");
     }
-    await p.goto(process.argv[2] || "http://127.0.0.1:8827/");
+    const pageURL = process.argv[2] || "http://127.0.0.1:8827/";
+    const requests = [],
+      version = require("../package.json").version;
+    if (pageURL.startsWith("http")) {
+      await p.route("**/twilight.webp*", async (route) => {
+        const url = new URL(route.request().url());
+        requests.push(url);
+        if (requests.length === 1)
+          return route.fulfill({ status: 503, body: "unavailable" });
+        return route.continue();
+      });
+    }
+    await p.goto(pageURL);
     await p.waitForFunction(() => window.miraLoaded);
+    if (pageURL.startsWith("http")) {
+      assert.equal(requests.length, 2);
+      assert(requests.every((url) => url.searchParams.get("v") === version));
+      assert.equal(requests[1].searchParams.get("retry"), "1");
+      console.log("first image returned 503, versioned retry recovered");
+    }
     await wait(180);
     for (let x = 2; x <= 14; x++)
       assert.equal((await target(x, 8))[2], "stage", "港の場所" + x);
@@ -89,6 +107,11 @@ const { chromium } = require("playwright"),
     await wait(300);
     await tap("step");
     await wait(300);
+    const pre = await state();
+    await pick("zoomPhoto");
+    await shot("fullscene");
+    await pick("event");
+    assert.deepEqual(await state(), pre);
     await pick("decision-1");
     console.log("tap first house from west port", (await state()).pop);
     await tap("tab-people");
@@ -172,6 +195,18 @@ const { chromium } = require("playwright"),
     await tap("album");
     await shot("album");
     await close();
+    let snapshot = await state();
+    await tap("photos");
+    await shot("photos");
+    await pick("memory-0");
+    await shot("recall");
+    assert.match(await p.locator("#content").innerText(), /防災公園を整備/);
+    await pick("memory-1");
+    assert.match(await p.locator("#heading").innerText(), /最初の引っ越し/);
+    await pick("photos");
+    await close();
+    assert.deepEqual(await state(), snapshot);
+    console.log("event illustration, archive, navigation, state invariant ok");
     assert((await state()).accepted === 2);
     for (let [width, height] of [
       [320, 568],

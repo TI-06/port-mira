@@ -1,6 +1,12 @@
 "use strict";
+// Use the exact release specified in index.html for the artwork too.
+const artVersion = document.currentScript?.src
+  ? new URL(document.currentScript.src).search
+  : "";
 const miraURL = (key) =>
-  typeof embeddedArt === "undefined" ? "./" + key + ".webp" : embeddedArt[key];
+  typeof embeddedArt === "undefined"
+    ? "./" + key + ".webp" + artVersion
+    : embeddedArt[key];
 const MiraWorld = (() => {
   const W = 1402,
     H = 1122,
@@ -21,7 +27,17 @@ const MiraWorld = (() => {
     new Promise((ok, fail) => {
       let img = (images[k] = new Image());
       img.onload = () => ok(img);
-      img.onerror = () => fail(Error(k));
+      let retries = 0;
+      img.onerror = () => {
+        if (typeof embeddedArt !== "undefined" || retries >= 2) {
+          fail(Error(k));
+          return;
+        }
+        retries++;
+        setTimeout(() => {
+          img.src = miraURL(k) + (artVersion ? "&" : "?") + "retry=" + retries;
+        }, 350 * retries);
+      };
       img.src = miraURL(k);
     });
   const ready = Promise.all(

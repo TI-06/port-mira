@@ -541,6 +541,102 @@
       )
     );
   }
+  // These pages use the story choice already in the save. Reading one never
+  // runs the decision again, even when the game is waiting for a new choice.
+  function atGeneration(t) {
+    return {
+      ...s,
+      generation:
+        s.first < 0 ? 1 : 1 + Math.floor(Math.max(0, t - s.first) / 360),
+    };
+  }
+  function namesAt(t, when) {
+    const then = atGeneration(when);
+    return then.generation === 1
+      ? t
+      : t.replace(
+          /アヤ|アカリ|ソウタ|レン|ミナ|ハナ|カイ|ナオ|ルカ/g,
+          (n) =>
+            M.activeWho(
+              then,
+              m,
+              M.lives.findIndex((a) => a[0] === n),
+            ).name,
+        );
+  }
+  function clippings() {
+    const all = Object.values(M.Tales);
+    return s.log.flatMap((r) => {
+      if (r.who < 0) return [];
+      const story = all.find(
+        (e) => r.title.startsWith(e.title + "　／　") && e.who === r.who,
+      );
+      if (!story) return [];
+      const choice = story.choices.find(
+        (c) => r.title === story.title + "　／　" + c.text,
+      );
+      return choice ? [{ r, story, choice }] : [];
+    });
+  }
+  function photos() {
+    const pics = clippings();
+    modal(
+      "島の写真帳",
+      "<p>最近の記録60件から、島の出来事とあなたの決断を振り返ります。</p>" +
+        (pics.length
+          ? '<div class="scraps">' +
+            pics
+              .map(({ r, story, choice }, i) =>
+                btn(
+                  "memory-" + i,
+                  scene(story.art, "scrap") +
+                    "<span>" +
+                    M.when(r.t) +
+                    "</span><b>" +
+                    namesAt(story.title, r.t) +
+                    "</b><small>" +
+                    choice.text +
+                    "</small>",
+                ),
+              )
+              .join("") +
+            "</div>"
+          : '<div class="notice">最初の住民を迎えて相談に答えると、ここに写真が残ります。</div>'),
+      true,
+    );
+  }
+  function memory(i) {
+    const pics = clippings(),
+      item = pics[i];
+    if (!item) return;
+    const { r, story, choice } = item,
+      person = M.activeWho(atGeneration(r.t), m, story.who);
+    modal(
+      namesAt(story.title, r.t),
+      scene(story.art, "widePhoto") +
+        `<div class="who">${face(story.who)}<div><strong>${person.name}</strong>　${person.role}<small>　${M.when(r.t)}</small></div></div><p>${namesAt(story.text, r.t)}</p><div class="notice"><b>${choice.text}</b><p>${esc(r.body)}</p>資金 ${signed(choice.cash)}万円　満足度 ${signed(choice.mood)}　信頼 ${signed(choice.rel)}</div>` +
+        '<div class="photoControls">' +
+        btn("memory-" + (i + 1), "← 以前", "subtle", i + 1 >= pics.length) +
+        btn("photos", "写真帳へ", "subtle") +
+        btn("memory-" + Math.max(0, i - 1), "以降 →", "subtle", i === 0) +
+        "</div>",
+      true,
+    );
+  }
+  function eventPhoto() {
+    if (!s.ev) return;
+    const e = M.Tales[s.ev];
+    modal(
+      namesAt(e.title, s.t),
+      scene(e.art, "widePhoto") +
+        "<p>" +
+        namesAt(e.text, s.t) +
+        "</p>" +
+        btn("event", "決定に戻る", "gold full"),
+      true,
+    );
+  }
+
   function logList(a) {
     return a
       .map(
@@ -566,6 +662,11 @@
           : tab === "city"
             ? cityPanel()
             : panelBtn("album", "街の歩み", "島の比較・人口と物価の推移") +
+              panelBtn(
+                "photos",
+                "島の写真帳",
+                "あの時の決断と、その後の暮らし",
+              ) +
               panelBtn(
                 "saveMenu",
                 "セーブデータの管理",
@@ -904,18 +1005,7 @@
     if (!s.ev) return;
     const e = M.Tales[s.ev],
       p = M.activeWho(s, m, e.who);
-    const rename = (t) =>
-      s.generation > 1
-        ? t.replace(
-            /アヤ|アカリ|ソウタ|レン|ミナ|ハナ|カイ|ナオ|ルカ/g,
-            (n) =>
-              M.activeWho(
-                s,
-                m,
-                M.lives.findIndex((a) => a[0] === n),
-              ).name,
-          )
-        : t;
+    const rename = (t) => namesAt(t, s.t);
     let msg = rename(e.text);
     const notice =
       s.ev === "storm" || s.ev === "rescue"
@@ -945,7 +1035,7 @@
       .join("");
     modal(
       rename(e.title),
-      scene(e.art) +
+      btn("zoomPhoto", scene(e.art) + "<span>写真を拡大</span>", "zoomPhoto") +
         `<div class="who">${face(e.who)}<div><strong>${p.name}</strong>　${p.role}<small>　${M.when(s.t)}</small></div></div><p style="margin-top:10px">${msg}</p>${notice ? '<div class="notice">' + notice + "</div>" : ""}${gear}<div class="choices">${choices}</div>`,
     );
   }
@@ -1373,7 +1463,7 @@
         "　／　独立までの半年　›</a>";
     modal(
       "澪の共和国",
-      `<p>港から育つ島　／　v0.3.0</p>${sample ? panelBtn("return", "自分の島へ戻る") : ""}${panelBtn("guide", "遊び方", "建設、月の進め方、財政再建")}${panelBtn("samples", "街の見本", "小さな集落、都市、夏祭り、台風")}${panelBtn("lab", "演出を確認", "船、飛行機、街の人、車、雨、花火")}${panelBtn("eco", eco ? "演出を動かす" : "演出を止めて省電力にする")}${panelBtn("saveMenu", "セーブデータの管理", "手元のファイルに保存・復元")}${old}${panelBtn("reset", sample ? "見本を最初から試す" : "無人島からやり直す")}`,
+      `<p>港から育つ島　／　v0.3.1</p>${sample ? panelBtn("return", "自分の島へ戻る") : ""}${panelBtn("guide", "遊び方", "建設、月の進め方、財政再建")}${panelBtn("samples", "街の見本", "小さな集落、都市、夏祭り、台風")}${panelBtn("lab", "演出を確認", "船、飛行機、街の人、車、雨、花火")}${panelBtn("eco", eco ? "演出を動かす" : "演出を止めて省電力にする")}${panelBtn("saveMenu", "セーブデータの管理", "手元のファイルに保存・復元")}${old}${panelBtn("reset", sample ? "見本を最初から試す" : "無人島からやり直す")}`,
     );
   }
   function guide() {
@@ -1565,6 +1655,15 @@
         break;
       case "coverage":
         coverage();
+        break;
+      case "photos":
+        photos();
+        break;
+      case "memory":
+        memory(i);
+        break;
+      case "zoomPhoto":
+        eventPhoto();
         break;
       case "album":
         album();
@@ -1985,8 +2084,8 @@
     }, 100);
     window.miraLoaded = true;
   } catch (err) {
-    $("loading").textContent =
-      "島を開けませんでした。ページを再読み込みしてください。";
+    $("loading").innerHTML =
+      '<div>島を開けませんでした。<a class="retry now" href="">もう一度読み込む</a></div>';
     throw err;
   }
 })();

@@ -318,3 +318,19 @@ test("同時竣工が多数あっても履歴を整理し、保存と再開が�
   assert.match(s.log[0].body, /×112/);
   assert.deepEqual(load(s), s);
 });
+test("初期HTMLとスクリプトの公開版が一致する", () => {
+  const html = readFileSync(
+    new URL("../public/index.html", import.meta.url),
+    "utf8",
+  );
+  const version = JSON.parse(
+    readFileSync(new URL("../package.json", import.meta.url)),
+  ).version;
+  for (const name of ["style.css", "events.js", "town.js", "world.js", "ui.js"])
+    assert(html.includes("./" + name + "?v=" + version + '"'), name);
+  assert(
+    readFileSync(new URL("../public/ui.js", import.meta.url), "utf8").includes(
+      "v" + version,
+    ),
+  );
+});
