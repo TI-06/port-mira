@@ -2,7 +2,7 @@ import { test } from "node:test";
 import assert from "node:assert/strict";
 import { readFileSync, readdirSync } from "node:fs";
 import { Script } from "node:vm";
-import engine from "../public/game.js";
+import engine from "../public/classic/game.js";
 const { newGame, agenda, applyAction, outcome, restore } = engine;
 const play = (...actions) => {
   const g = newGame();
@@ -107,7 +107,7 @@ test("全選択順で状態を復元でき、終了後は操作できない", ()
   });
 });
 test("静的ファイルの参照、WebP形式、UI構文を確認する", () => {
-  const dir = new URL("../public/", import.meta.url);
+  const dir = new URL("../public/classic/", import.meta.url);
   const files = readdirSync(dir);
   const read = (name) => readFileSync(new URL(name, dir));
   const html = read("index.html").toString();
