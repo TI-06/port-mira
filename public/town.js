@@ -26,9 +26,61 @@ const Island = (() => {
     col(i) >= bounds[row(i)][0] &&
     col(i) <= bounds[row(i)][1];
   const ids = Array.from({ length: count }, (_, i) => i).filter(ok);
+  const all = Array.from({length:count},(_,i)=>i);
+  const districts = ["西の丘","東の丘","西の入り江","東の入り江"].map((name,n)=>({
+    name, sites:all.filter(i=>!ok(i)&&Number(col(i)>8)+2*Number(row(i)>4)===n),
+    cost:n<2?3200:5200, months:n<2?12:18
+  }));
+  const available = (s,i)=>ok(i)||districts.some((d,n)=>(s.civic?.mask & (1<<n)) && d.sites.includes(i));
+  const land = s=>s.civic?.mask?all.filter(i=>available(s,i)):ids;
+  const programs = [
+    ["放課後の学び舎","school","learn","通学圏",90,7],
+    ["巡回診療所","clinic","health","医療圏",95,2],
+    ["緑の回廊","park","green","公園圏",85,4]
+  ];
+  const civicStart=()=>({mask:0,job:-1,left:0,met:0,rounds:0,wins:0});
+  function proposal(s,n){
+    const d=districts[n], p=programs[n-4], c=s.civic;
+    if(!Number.isInteger(n)||(!d&&!p))return null;
+    const cost=d?d.cost:1800, months=d?d.months:36;
+    const reason=s.bad||s.ev?"先に知らせを確認":c.job!==-1?"事業を実施中":
+      d&&(c.mask&(1<<n))?"開発済み":
+      !s.pop||s.board.filter(Boolean).length<40?"入居済みで40区画以上の利用が必要":
+      p&&!inspect(s).sum[p[1]]?types[p[1]].name+"の稼働が必要":
+      s.cash<cost?"あと"+(cost-s.cash)+"万円必要":"";
+    return {cost,months,reason,name:d?d.name:p[0]};
+  }
+  function invest(s,n){
+    const q=proposal(s,n);
+    if(!q||q.reason)return false;
+    s.cash-=q.cost;
+    Object.assign(s.civic,{job:n,left:q.months,met:0});
+    note(s,q.name+" 着手",q.cost+"万円を投資。"+q.months+"か月の計画です。","chapter3");
+    return true;
+  }
+  function civicMonth(s,m){
+    const c=s.civic,n=c.job;
+    if(n<0)return;
+    const d=districts[n], p=programs[n-4];
+    if(p&&s.pop&&m[p[2]]>=p[4])c.met++;
+    if(--c.left)return;
+    if(d){
+      c.mask|=1<<n;
+      s.news=d.name+"に"+d.sites.length+"区画が完成。道路をつなぎましょう。";
+      note(s,d.name+" 開通",s.news,"chapter3");
+    }else{
+      const good=c.met>=24;
+      c.rounds++; if(good)c.wins++;
+      s.trust[p[5]]=cap(s.trust[p[5]]+(good?15:-4));
+      s.mood=cap(s.mood+(good?6:-2));
+      s.news=p[0]+"　"+c.met+"か月達成。"+(good?"住民の信頼が上がりました。":"目標に届きませんでした。");
+      note(s,p[0]+"の報告",s.news,"life3",p[5]);
+    }
+    c.job=-1;c.met=0;
+  }
   const around = Array.from({ length: count }, (_, i) =>
     [i - C, i + 1, i + C, i - 1].filter(
-      (n) => ok(n) && Math.abs(col(n) - col(i)) < 2,
+      (n) => n >= 0 && n < count && Math.abs(col(n) - col(i)) < 2,
     ),
   );
   const dist = (a, b) => Math.abs(col(a) - col(b)) + Math.abs(row(a) - row(b));
@@ -219,6 +271,7 @@ const Island = (() => {
   function start() {
     return {
       v: 3,
+      civic: civicStart(),
       journey: journeyStart(),
       t: 0,
       cash: 2800,
@@ -292,8 +345,8 @@ const Island = (() => {
       ports = [],
       q = [],
       cuts = new Set(),
-      walls = ids.filter((i) => live(board[i]) && board[i].k === "wall");
-    for (const i of ids) {
+      walls = all.filter((i) => live(board[i]) && board[i].k === "wall");
+    for (const i of all) {
       let b = board[i];
       if (!live(b)) continue;
       if (b.k === "port") {
@@ -331,7 +384,7 @@ const Island = (() => {
       built = {},
       inactive = [],
       homes = [];
-    let upkeep = 0,
+    let upkeep = districts.reduce((sum,d,n)=>sum+((s.civic.mask&(1<<n))?d.sites.length*3:0),0)+(s.civic.job>=4?30:0),
       jobs = 0,
       busy = 0,
       damaged = 0,
@@ -341,7 +394,7 @@ const Island = (() => {
       sum[k] = 0;
       built[k] = 0;
     }
-    for (const i of ids) {
+    for (const i of all) {
       let a = b[i];
       if (!a) continue;
       let k = a.k;
@@ -376,7 +429,7 @@ const Island = (() => {
           i,
           k,
           (k === "clinic" ? 5 : k === "school" ? 4 : 3) +
-            (k === "park" ? 0 : bonus),
+            (k === "park" ? 0 : bonus) + (programs[s.civic.job-4]?.[1]===k?2:0),
         ),
       );
       return {
@@ -506,10 +559,8 @@ const Island = (() => {
     if (boost(s, "busline")) upkeep += 4;
     const maintenance = round((upkeep * s.price) / 100);
     const disaster = damaged * 2;
-    const refund = Math.max(
-      0,
-      round((s.cash - (4400 + Math.min(48000, s.pop * 2))) * 0.09),
-    );
+    const excess = Math.max(0,s.cash - (4400 + Math.min(48000,s.pop*2)));
+    const refund = round(Math.min(excess,3000)*0.09+Math.max(0,excess-3000)*0.25);
     const net = tax + exports + aid - maintenance - refund - disaster;
     const gap = (s.pop - supply) / Math.max(130, supply, s.pop);
     const priceTarget =
@@ -562,7 +613,7 @@ const Island = (() => {
     };
   }
   function route(s, a, z) {
-    const pass = (i) => ok(i) && (!s.board[i] || walk(s.board[i]));
+    const pass = (i) => available(s,i) && (!s.board[i] || walk(s.board[i]));
     if (!pass(a) || !pass(z)) return [];
     const q = [a],
       prev = new Map([[a, -1]]);
@@ -591,7 +642,7 @@ const Island = (() => {
   function plan(s, k, i, a = i) {
     const b = s.board[i],
       fail = (why, path = []) => ({ ok: false, k, i, a, why, path, cost: 0 });
-    if (!ok(i) || !ok(a)) return fail("島の区画内を選んでください。");
+    if (!available(s,i) || !available(s,a)) return fail("島の区画内を選んでください。");
     if (s.bad || s.ev) return fail("先に届いた知らせに答えてください。");
     let why = "",
       cost = 0,
@@ -1227,14 +1278,14 @@ const Island = (() => {
     }));
   }
   function breakSites(s, n, fire = false) {
-    const at = ids.filter((i) => {
+    const at = all.filter((i) => {
       let b = s.board[i];
       if (!live(b) || ["port", "wall", "refuge"].includes(b.k)) return false;
       if (fire) return b.k !== "road";
       if (b.k === "road" && b.l === 2) return false;
       return (
         row(i) >= 5 &&
-        !ids.some(
+        !all.some(
           (j) =>
             live(s.board[j]) &&
             ((s.board[j].k === "wall" && Math.abs(col(j) - col(i)) <= 3) ||
@@ -1467,7 +1518,7 @@ const Island = (() => {
       s.pending = "rebuild";
     }
     if (e === "rebuild" && i === 0)
-      for (const n of ids) if (s.board[n]) s.board[n].damage = 0;
+      for (const n of all) if (s.board[n]) s.board[n].damage = 0;
     if (e === "festival" && !i) s.festival = 2;
     if (e === "rescue" && !i) s.arms = Math.min(999999, s.arms + 1);
     s.ev = "";
@@ -1555,7 +1606,7 @@ const Island = (() => {
     s.cool = Math.max(0, s.cool - 1);
     if (s.festival > 0) s.festival--;
     const completions = [];
-    for (const n of ids) {
+    for (const n of all) {
       const a = s.board[n];
       if (!a) continue;
       if (a.damage && !--a.damage) completions.push(label(a) + "復旧");
@@ -1606,6 +1657,7 @@ const Island = (() => {
               Math.floor(Math.abs(target - s.trust[i]) * 0.2),
         );
       });
+    civicMonth(s,m);
     assessJourney(s);
     familyMonth(s, m);
     listen(s, m);
@@ -1650,7 +1702,7 @@ const Island = (() => {
     s.cash = Math.max(1300, s.cash);
     s.tax = 10;
     if (bankrupt) {
-      const order = ids
+      const order = all
         .filter((i) => {
           let b = s.board[i];
           return (
@@ -1703,7 +1755,7 @@ const Island = (() => {
         typeof x === "string" && x.length <= 500 && !/[<>&]/.test(x);
       const event = (k) => k === "" || Object.hasOwn(Tales, k);
       for (let k of Object.keys(s)) {
-        if (k === "journey" && !Object.hasOwn(a, k)) continue;
+        if (["journey","civic"].includes(k) && !Object.hasOwn(a, k)) continue;
         if (!Object.hasOwn(a, k)) return null;
         if (
           typeof s[k] === "number" &&
@@ -1715,6 +1767,10 @@ const Island = (() => {
         s[k] = a[k];
       }
       const j = s.journey;
+      const c=s.civic;
+      if(!c||!int(c.mask,0,15)||!int(c.job,-1,6)||!int(c.rounds)||!int(c.wins,0,c.rounds)||
+        (c.job===-1?c.left!==0:!int(c.left,1,districts[c.job]?.months??36))||
+        (c.job>=0&&c.job<4&&(c.mask&(1<<c.job)))||!int(c.met,0,c.job>=4?36-c.left:0))return null;
       const triple = (v) => list(v, 3, (n) => int(n)) && v.length === 3;
       if (
         !j ||
@@ -1730,7 +1786,7 @@ const Island = (() => {
           16,
           (f) =>
             f &&
-            (f.i === -1 || (int(f.i, 0, count - 1) && ok(f.i))) &&
+            (f.i === -1 || (int(f.i, 0, count - 1) && available(s,f.i))) &&
             int(f.at, 0, s.t) &&
             int(f.name, 0, islandNames.length - 1) &&
             int(f.track, 0, 1),
@@ -1781,7 +1837,7 @@ const Island = (() => {
         !s.board.every(
           (a, i) =>
             a === null ||
-            (ok(i) &&
+            (available(s,i) &&
               a &&
               Object.hasOwn(types, a.k) &&
               typeof a.k === "string" &&
@@ -1928,7 +1984,7 @@ const Island = (() => {
       add("office", 10, 0);
       add("power", 3, 0);
       add("power", 13, 0);
-      for (const i of ids) {
+      for (const i of all) {
         let b = s.board[i];
         if (!b) continue;
         if (b.k === "home" && col(i) % 2 && row(i) < 5) b.l = 2;
@@ -1950,6 +2006,7 @@ const Island = (() => {
     return s;
   }
   return {
+    available, land, districts, programs, invest, proposal,
     forecast,
     reserve,
     households,

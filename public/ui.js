@@ -683,7 +683,7 @@
     const r = map.getBoundingClientRect();
     return [(x - r.left - ox) / S, (y - r.top - oy) / S];
   };
-  const aim = (e) => W.hit(...screenPoint(e.clientX, e.clientY));
+  const aim = (e) => W.hit(...screenPoint(e.clientX, e.clientY),s);
   function light() {
     if (lab)
       return (
@@ -898,7 +898,7 @@
         ),
       )
       .join("");
-    return `<div class="pHead"><h3>建てるものを選ぶ</h3><span>${m.busy ? "工事中 " + m.busy + "件" : "空き " + M.ids.filter((i) => !s.board[i]).length + "区画"}</span></div><div class="catalog">${cards}</div>`;
+    return `<div class="pHead"><h3>建てるものを選ぶ</h3><span>${m.busy ? "工事中 " + m.busy + "件" : "空き " + M.land(s).filter((i) => !s.board[i]).length + "区画"}</span></div><div class="catalog">${cards}</div>`;
   }
   function personCard(i) {
     const p = M.activeWho(s, m, i);
@@ -918,6 +918,7 @@
           ? "見込み " + num(m.target) + "人　" + growthTip()[0]
           : growthTip()[0],
       ) +
+      panelBtn("civic","国土開発と再開発",s.civic.left?"進行中　あと"+s.civic.left+"か月":"丘と入り江の造成・暮らしの3年計画") +
       panelBtn("budget", "予算と税率", "月の収支・物価の推移・税率の変更") +
       panelBtn("safety", "避難路と防災", "高潮時の通行止めと利用できる施設") +
       panelBtn("storage", "備蓄と緊急支援", "移動電源車と緊急交付金") +
@@ -935,7 +936,7 @@
       panelBtn(
         "otherSamples",
         "ほかの街を見る",
-        "三人家族の移住、人口145人の壁など8つの見本",
+        "15年目の満島、三人家族の移住など9つの見本",
       )
     );
   }
@@ -1720,11 +1721,38 @@
       .join(" ");
     return `<div class="row"><span>${name}　直近${arr.length}か月</span><b>${Math.min(...arr)} 〜 ${Math.max(...arr)}</b></div><svg class="chart" viewBox="0 0 490 92" role="img" aria-label="${name}"><path d="M6 8H484 M6 46H484 M6 84H484" stroke="#ffffff26"/><polygon points="6,87 ${pts} 484,87" fill="#7bf9c715"/><polyline points="${pts}" fill="none" stroke="#92e5c5" stroke-linecap="round" stroke-linejoin="round" stroke-width="2.8"/></svg>`;
   }
+  function civic(n=-1){
+    const c=s.civic;
+    const card=(j)=>{
+      const q=M.proposal(s,j),d=M.districts[j],p=M.programs[j-4];
+      const info=d?"＋"+d.sites.length+"区画　"+d.sites.map(M.pos).join("・")+"／完成後 月"+d.sites.length*3+"万円":
+        p[3]+" "+m[p[2]]+"％ → 目標"+p[4]+"％／月30万円";
+      return btn("offer-"+j,"<b>"+q.name+"</b><small>"+info+"<br>"+(q.reason||money(q.cost)+" ・ "+q.months+"か月")+"</small>","list",!!q.reason);
+    };
+    if(n>=0){
+      const q=M.proposal(s,n);
+      if(!q||q.reason)return civic();
+      const d=M.districts[n],p=M.programs[n-4];
+      const preview={...s,civic:{...c,job:n,left:q.months},cash:s.cash-q.cost};
+      const m2=M.inspect(preview);
+      return modal(q.name,scene(d?"chapter3":"life3","widePhoto")+
+        "<p>"+(d?"完成後、地図に新しい土地が加わります。港から道路をつないでください。維持費は月"+d.sites.length*3+"万円（基準物価）。":
+        p[3]+"は開始時に"+m[p[2]]+"％から"+m2[p[2]]+"％へ。3年間のうち24か月、"+p[4]+"％以上を維持すると信頼＋15、満足度＋6。未達は信頼−4、満足度−2。毎月30万円（基準物価）。")+"</p>"+
+        metric("着手金",money(q.cost))+metric("着手後の資金",money(preview.cash))+metric("期間",q.months+"か月")+
+        "<p>着手後は取り消せません。</p>"+btn("invest-"+n,"この計画を始める","gold full")+btn("civic","一覧に戻る","subtle full"));
+    }
+    const p=M.programs[c.job-4];
+    modal("国土開発と再開発",
+      metric("資金",money(s.cash))+metric("使用中",s.board.filter(Boolean).length+" / "+M.land(s).length+"区画")+
+      (c.left?'<div class="notice">'+M.proposal(s,c.job).name+"　残り"+c.left+"か月"+(p?"<br>"+p[3]+m[p[2]]+"％　達成 "+c.met+" / 24か月":"")+"</div>":"<p>同時に進められる計画は1件です。</p>")+
+      "<h3>丘の造成と海の埋め立て</h3>"+[0,1,2,3].map(card).join("")+
+      "<h3>暮らしの3年計画　成功 "+c.wins+" / "+c.rounds+"件</h3><p>期間中は対象施設の利用範囲が2区画広がります。終了後も繰り返し挑戦できます。</p>"+[4,5,6].map(card).join(""));
+  }
   function budget() {
     const taxable = !(s.ev || s.bad);
     modal(
       "国庫と物価",
-      `<div class="citygrid">${stat("現在の資金", money(s.cash))}${stat("来月の収支見込み", sign(m.net) + "万")}</div><h3>ひと月の内訳</h3>${metric("税収", money(m.tax))}${metric("港の取引", money(m.exports))}${metric("移住支援金", money(m.aid))}${metric("維持費と復旧費", money(-m.maintenance - m.disaster))}${metric("島民への還元", money(-m.refund))}<h3>住民税を決める</h3><div class="row"><span>6%</span><input id="tax" type="range" min="6" max="18" value="${s.tax}" aria-label="税率" ${taxable ? "" : "disabled"}><span>18%</span>${btn("applyTax", s.tax + "％に設定", "subtle", !taxable)}</div><div id="forecast" class="notice"></div><p>税率が高いと暮らしの負担が増えます。資金のうち ${money(4400 + Math.min(48000, s.pop * 2))} を超えた分の約9％は毎月島民へ還元されます。</p><h3>物価指数　${s.price.toFixed(1)}　基準100</h3>${chart(3, "物価")}<p>食料や電力の不足で物価が上がり、供給が増えると下がります。今の建設費と維持費に反映されます。</p>${metric("食料　供給 / 需要", m.supply + " / " + s.pop)}${metric("電力　供給 / 需要", m.power + " / " + m.load)}${btn("network", "施設の改良と休止", "subtle full")}`,
+      `<div class="citygrid">${stat("現在の資金", money(s.cash))}${stat("来月の収支見込み", sign(m.net) + "万")}</div><h3>ひと月の内訳</h3>${metric("税収", money(m.tax))}${metric("港の取引", money(m.exports))}${metric("移住支援金", money(m.aid))}${metric("維持費と復旧費", money(-m.maintenance - m.disaster))}${metric("島民への還元", money(-m.refund))}<h3>住民税を決める</h3><div class="row"><span>6%</span><input id="tax" type="range" min="6" max="18" value="${s.tax}" aria-label="税率" ${taxable ? "" : "disabled"}><span>18%</span>${btn("applyTax", s.tax + "％に設定", "subtle", !taxable)}</div><div id="forecast" class="notice"></div><p>税率が高いと暮らしの負担が増えます。資金のうち ${money(4400 + Math.min(48000, s.pop * 2))} を超えた分は毎月島民へ還元します。超過分のうち3,000万円までが9％、それを超える部分は25％です。</p><h3>物価指数　${s.price.toFixed(1)}　基準100</h3>${chart(3, "物価")}<p>食料や電力の不足で物価が上がり、供給が増えると下がります。今の建設費と維持費に反映されます。</p>${metric("食料　供給 / 需要", m.supply + " / " + s.pop)}${metric("電力　供給 / 需要", m.power + " / " + m.load)}${btn("network", "施設の改良と休止", "subtle full")}`,
     );
     function forecast() {
       let tax = +$("tax").value,
@@ -1762,7 +1790,7 @@
     );
   }
   function network() {
-    let report = M.ids
+    let report = M.land(s)
       .filter((i) => s.board[i])
       .sort((i, j) => Number(m.active.has(i)) - Number(m.active.has(j)));
     modal(
@@ -1853,9 +1881,21 @@
     ["海を越える救援", "高架道路と防災の備え", 3],
     ["三人家族の移住", "半年で住まいを整える", 1],
     ["人口145人の壁", "住宅と働き口を比べる", 1],
+    ["15年目の満島","国土開発と再開発を試す",3],
   ];
   function preset(i) {
     let a = M.example(samples[i][2]);
+    if(i===8){
+      while(a.t<168){
+        if(a.ev) M.decide(a,M.choices(a).find(c=>!c.need).i);
+        if(a.bad) M.recover(a);
+        M.tick(a);
+      }
+      if(a.ev) M.decide(a,M.choices(a).find(c=>!c.need).i);
+      a.cash=30000;
+      for(const j of M.ids)if(!a.board[j])M.build(a,"road",j);
+      a.cash=14000;
+    }
     if (i === 6) {
       for (let n = 0; n < 36; n++) {
         M.tick(a);
@@ -1930,6 +1970,7 @@
     fit();
     redraw([], true);
     window.scrollTo(0, 0);
+    if(n===8)return civic();
     if (s.ev || s.bad) eventBox();
     else
       say(
@@ -1946,7 +1987,7 @@
         "　／　独立までの半年　›</a>";
     modal(
       "澪の共和国",
-      `<p>港から育つ島　／　v0.3.3</p>${sample ? panelBtn("return", "自分の島へ戻る") : ""}${panelBtn("guide", "遊び方", "建設、月の進め方、財政再建")}${panelBtn("samples", "街の見本", "移住の相談、人口145人の壁、夏祭り、台風")}${panelBtn("lab", "演出を確認", "船、飛行機、街の人、車、雨、花火")}${panelBtn("eco", eco ? "演出を動かす" : "演出を止めて省電力にする")}${panelBtn("saveMenu", "セーブデータの管理", "手元のファイルに保存・復元")}${old}${panelBtn("reset", sample ? "見本を最初から試す" : "無人島からやり直す")}`,
+      `<p>港から育つ島　／　v0.4.0</p>${sample ? panelBtn("return", "自分の島へ戻る") : ""}${panelBtn("guide", "遊び方", "建設、月の進め方、財政再建")}${panelBtn("samples", "街の見本", "移住の相談、人口145人の壁、夏祭り、台風")}${panelBtn("lab", "演出を確認", "船、飛行機、街の人、車、雨、花火")}${panelBtn("eco", eco ? "演出を動かす" : "演出を止めて省電力にする")}${panelBtn("saveMenu", "セーブデータの管理", "手元のファイルに保存・復元")}${old}${panelBtn("reset", sample ? "見本を最初から試す" : "無人島からやり直す")}`,
     );
   }
   function guide() {
@@ -2167,6 +2208,13 @@
       case "album":
         album();
         break;
+      case "civic": civic(); break;
+      case "offer": civic(i); break;
+      case "invest":
+        if(M.invest(s,i)){
+          forget(); resetSelection(); redraw(); remember();
+        }
+        civic(); break;
       case "budget":
         budget();
         break;
@@ -2541,7 +2589,7 @@
     if (d) {
       e.preventDefault();
       let next = focus < 0 ? M.tile(8, mode === "port" ? 8 : 4) : focus + d;
-      if (M.ok(next) && (focus < 0 || M.dist(next, focus) === 1)) {
+      if (M.available(s,next) && (focus < 0 || M.dist(next, focus) === 1)) {
         hover = focus = next;
         mark();
       }
