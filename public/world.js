@@ -367,8 +367,8 @@ const MiraWorld = (() => {
       [-0.5, 0.5],
     ].map(([dx, dr]) => coord(x + dx, r + dr));
   };
-  function hit(x, y) {
-    for (let i of M.ids) {
+  function hit(x, y, s = {}) {
+    for (let i of M.land(s)) {
       const q = ground(i);
       if (
         q.every(([ax, ay], j) => {
@@ -470,7 +470,7 @@ const MiraWorld = (() => {
       highlights = [],
       connections = [],
       board = s.board;
-    for (let i of M.ids) {
+    for (let i of M.land(s)) {
       let b = board[i];
       if (b?.k !== "road") continue;
       const from = point(i),
@@ -604,9 +604,21 @@ const MiraWorld = (() => {
       c.fillRect(0, 0, W, 800);
     }
     const board = s.board;
+    M.districts.forEach((d,n)=>{
+      const open=s.civic.mask&(1<<n);
+      if(!open && s.civic.job!==n)return;
+      for(const i of d.sites){
+        tile(l,i,open?(M.row(i)===8?"#d8bd87":"#789b6a"):"#94785caa",open?"#cde3b985":"#ffcf80",1.6);
+        if(!open){
+          const [x,y]=point(i);
+          l.fillStyle="#ffe0a1";l.fillRect(x-3,y-10,5,12);
+          l.fillStyle="#a04b2e";l.fillRect(x-3,y-10,5,4);
+        }
+      }
+    });
     const connections = surfaceRoads(l, s, m, wet),
       alerts = [];
-    for (let i of M.ids) {
+    for (let i of M.land(s)) {
       let b = board[i];
       if (!b) continue;
       const [x, y] = point(i);
@@ -635,7 +647,7 @@ const MiraWorld = (() => {
   function grid(c, s, m, mode, sel, anchor, hover, show) {
     const planning = !["inspect", "pan", "view", ""].includes(mode);
     if (show && mode !== "view")
-      for (const i of M.ids) {
+      for (const i of M.land(s)) {
         let b = s.board[i],
           coast = M.row(i) === 8,
           edge = ["port", "wall"].includes(mode);

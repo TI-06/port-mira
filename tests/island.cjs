@@ -104,6 +104,14 @@ const { chromium } = require("playwright"),
       await p.waitForFunction(() => window.miraLoaded);
       assert.match(await read("#stats"), /40/);
       const origin = await state();
+      await demo(8);
+      assert.match(await read("#content"), /125 \/ 125区画/);
+      await pick("offer-0");
+      await pick("invest-0");
+      assert.match(await read("#content"), /残り12か月/);
+      await shot("civic");
+      await act("#close");
+      await finish();
       await demo(7);
       await go("growth", "#stats");
       assert.match(await read("#content"), /働き口が上限/);
@@ -127,6 +135,7 @@ const { chromium } = require("playwright"),
       await shot("zoom");
       await pick("event");
       await pick("decision-1");
+      await pause(260);
       await go("tab-people", "nav");
       await go("journey", "#panel");
       assert.match(await read("#content"), /あと6か月/);
@@ -146,6 +155,7 @@ const { chromium } = require("playwright"),
       assert.match(await read("#heading"), /窓辺に並んだ貝殻/);
       await shot("success");
       await pick("decision-1");
+      await pause(260);
       await go("journey", "#panel");
       assert.match(await read("#content"), /ナギ　5歳/);
       await shot("letter");
@@ -158,6 +168,7 @@ const { chromium } = require("playwright"),
       await finish();
       await demo(6);
       await pick("decision-0");
+      await pause(260);
       for (let n = 0; n < 6; n++) {
         await act("#next");
         await pause(300);
@@ -165,6 +176,7 @@ const { chromium } = require("playwright"),
       assert.match(await read("#heading"), /帰りの船を待つ夜/);
       await shot("rain");
       await pick("decision-1");
+      await pause(260);
       await finish();
       if (location.startsWith("http"))
         assert.ok(
@@ -219,6 +231,7 @@ const { chromium } = require("playwright"),
       await p.reload();
       await p.waitForFunction(() => window.miraLoaded);
       await pick("decision-1");
+      await pause(260);
       await go("tab-people", "nav");
       await go("journey", "#panel");
       await pick("reserve");
