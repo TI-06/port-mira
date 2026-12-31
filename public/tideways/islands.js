@@ -87,8 +87,9 @@ function raceFront(t,elapsed,start,finish,q,celebrate,ratio=1,fromRatio=1){
 }
 function drawPanel(id,h,base,front){
  const el=$(id);if(!el)return;
- const old=c,ctx=el.getContext('2d',{alpha:false}),backdrop=buildSurface(480,h,base);
- el.width=960;el.height=h*2;ctx.scale(2,2);ctx.lineJoin=ctx.lineCap='round';
+ const d=liteView?1:2;
+ const old=c,ctx=el.getContext('2d',{alpha:false}),backdrop=buildSurface(480,h,base,d);
+ el.width=480*d;el.height=h*d;ctx.scale(d,d);ctx.lineJoin=ctx.lineCap='round';
  let start=performance.now(),last=0;
  function loop(now){
   if(!dlg.open||!el.isConnected)return;
@@ -222,7 +223,7 @@ function cupTab(){
  $('frame').classList.toggle('cupsOn',!tab.hidden);
  let title=r?cupTitles[r.k]+' '+(3-s.t%3)+'月':recent&&s.t-recent.quarter*3<=5?recent.rank+'位':'群島杯';
  tab.classList.toggle('entered',!!r);
- tab.innerHTML=cupIcon()+(r?'あと'+(3-s.t%3)+'か月':title);
+ updateBar('cupTab',cupIcon()+(r?'あと'+(3-s.t%3)+'か月':title));
  tab.setAttribute('aria-label',r?'群島杯 '+cupTitles[r.k]+' 残り'+(3-s.t%3)+'か月':'群島杯を開く')
 }
 function cupIcon(){
@@ -367,6 +368,182 @@ function cupAction(f,id){
  return true
 }
 
+// atoll
+// All tentative changes live outside the saved town.
+const reefLetter=i=>'ABCDEF'[i];
+const islandLabel=k=>k<0?'空き':reefKits[k].name;
+const reefOfferName=p=>reefLinks[p.pair].ends.map(islandLabel).join(' ＋ ');
+const hasReefUndo=()=>undo.length&&(undo.at(-1).focus!==s.focus||JSON.stringify(undo.at(-1).reef)!==JSON.stringify(s.reef));
+let reefView=null;
+function reefChoice(i=-1){
+ const r=s.reef||newReef();
+ if(!reefIndex(i))i=Math.max(0,r.sites.indexOf(-1));
+ return {i,op:'',k:-1,help:-1}
+}
+function reefCallsNow(r,model){
+ if(model.reef)return model.reef.calls;
+ const preview={bonus:0,links:new Set()};
+ reefTrade({reef:r},preview,model.ship[2],model.ship[1],clamp(s.eco+model.ecoChange,18,100),model.market.locals,model.power-model.need,model.market.customers);
+ return preview.calls
+}
+function offerChoice(p,r){
+ // Prefer an empty neighbour to a replacement. A hint never authorizes a purchase.
+ let picks=[];
+ for(let a=0;a<6;a++)for(const ends of [reefLinks[p.pair].ends,reefLinks[p.pair].ends.slice().reverse()]){
+  const pair=[a,(a+1)%6],need=pair.map((i,n)=>({i,k:ends[n]})).filter(v=>r.sites[v.i]!==v.k);
+  picks.push({pair,need,score:need.length+need.filter(v=>r.sites[v.i]>=0).length*6})
+ }
+ const best=picks.sort((a,b)=>a.score-b.score)[0];
+ // Reuse existing platforms instead of proposing a second purchase.
+ if(best.need.length===1){
+  const dst=best.need[0];
+  const src=r.sites.findIndex((k,i)=>k===dst.k&&!best.pair.includes(i));
+  if(src>=0)return {move:true,need:[{i:src,k:dst.i}]}
+ }
+ return best
+}
+function reefPriority(p){
+ if(!p.linked||!m.market.locals||p.ready||p.goal>1||p.hits>=p.months)return null;
+ const focus=p.goal===0?2:1;
+ if(s.focus===focus)return null;
+ const next=inspect({...s,focus});
+ return next.ship[focus]>m.ship[focus]?{focus,next}:null
+}
+function reefRequest(p,j){
+ const who=reefLinks[p.pair],test=reefCalls[p.goal],done=p.hits>=p.months;
+ let status=done?'達成！':p.ready?'＋'+(36+p.level*12)+'万':!p.linked?'隣に置く':!m.market.locals?'雇用が必要':test[3];
+ if(p.linked&&!done&&!p.ready&&m.market.locals&&p.goal<2){
+  const k=p.goal===0?2:1;
+  if(m.ship[k]>=m.made[k])status=p.goal===0?'宿を増やす':'工房を増やす';
+  else if(m.ship[k]>=m.want[k])status='需要不足';
+  else if(s.focus===k)status='船便を増やす'
+ }
+ return btn('reefCall:'+j,sketch(flagSprite(p.pair))+
+ '<span><b>'+reefOfferName(p)+'</b><small>'+test[0]+' '+Math.max(0,p.value)+' / '+p.target+test[2]+'　'+(done?who.ship:status)+'</small></span>'+
+ '<span class="mooring"><b>'+(done?'★ ':p.earned?'✓ ':'')+p.hits+'/'+p.months+'月</b>'+bar(p.hits,p.months)+'</span>'+ic('go'),'refOrder'+(p.ready?' ready':''),false,who.ship+'　'+reefOfferName(p)+'　'+status)
+}
+function reefPanel(i=-1,opts=null,keep=false){
+ if(!m.has||practice)return;
+ const r=s.reef||newReef(),v=reefView=opts||reefChoice(i),index=v.i,old=r.sites[index];
+ const calls=reefCallsNow(r,m);
+ const tuning=v.op==='priority'?reefPriority(calls[v.help]):null;
+ const moving=v.op==='move',plan=v.op&&!tuning?reefWork(s,v.op,index,v.k):null;
+ const map=plan?plan.next.reef:r,look=plan?inspect(plan.next):m;
+ const paid=plan?.points?plan.points+' pt':plan?.cost<0?'＋'+(-plan.cost)+'万':(plan?.cost||0)+'万';
+ const occupied=old>=0;
+ let title=reefLetter(index)+'　'+islandLabel(old);
+ const target=plan?.next.reef.sites[index];
+ if(plan)title+=' → '+(moving?reefLetter(v.k):target<0?'撤去':islandLabel(target));
+ const active=look.reef?.links||new Set();
+ const marks=total(r.stamps.map(reefCount));
+ const around=[(index+5)%6,(index+1)%6];
+ let html='<div class="refMap"><canvas id="seaRing" aria-label="沖合の6区画"></canvas>'+
+ chartWater.map(([x,y],j)=>{
+  const name=map.sites[j]<0?'＋':islandLabel(map.sites[j]);
+  return '<button class="refPin'+(map.sites[j]<0?' empty':'')+(j===index?' chosen':'')+(moving&&j===v.k?' dest':'')+'" data-do="reefSite:'+j+'" aria-label="'+reefLetter(j)+'　'+islandLabel(map.sites[j])+'" aria-pressed="'+(j===index)+'" style="left:'+x/4.8+'%;top:'+y/2.8+'%"><b>'+reefLetter(j)+'</b><span>'+name+'</span></button>'
+ }).join('')+'</div>';
+ html+='<div class="refHead"><b>'+title+'</b><small>資金 '+fmt(s.cash)+'万</small></div>';
+ if(!moving&&!tuning){
+  html+='<div class="refKits">'+reefKits.map((d,k)=>choice('reefKit:'+k,sketch(reefSprite(k))+'<b>'+d.name+'</b><small>'+(old===k?'建設済み':d.price+'万')+'</small>',plan?target===k:k===old,'refKit',k===old)).join('')+'</div>';
+ }
+ if(tuning){
+  const {focus,next}=tuning;
+  html+='<div class="refPlan"><b>船便　'+namesPriority[s.focus+1]+' → '+sectors[focus]+'を優先</b>'+
+   '鉱工 '+m.ship[1]+' → '+next.ship[1]+'箱　宿泊 '+m.ship[2]+' → '+next.ship[2]+'組'+
+   '<div>月収支 '+coinVal(m.net)+' → '+coinVal(next.net)+'</div>'+
+   '<b>'+next.reef.calls.map(q=>reefLinks[q.pair].ship+' '+(q.ready?'寄港':'待機')).join('　')+'</b></div>'+
+   '<div class="refCommit">'+btn('reefCancel','戻る','soft')+btn('reefPriority',sectors[focus]+'を優先する','key')+'</div>'
+ }else if(plan){
+  const b=moving?(old!==map.sites[index]&&map.sites[index]>=0?'入れ替える':'移す'):v.k===-1?'撤去する':occupied?'建て替える':'建てる';
+  const change=[...active].filter(k=>!m.reef?.links.has(k));
+  const lost=[...(m.reef?.links||[])].filter(k=>!active.has(k));
+  const items=change.map(k=>'＋ '+reefLinks[k].name+'　'+reefLinks[k].perk).concat(lost.map(k=>'− '+reefLinks[k].name));
+  const d=reefKits[target];
+  html+='<div class="refPlan">'+(v.help>=0?'<b>'+reefLinks[calls[v.help].pair].ship+'　'+reefOfferName(calls[v.help])+'</b>':'')+(moving?'移設先を選び直せます':d?d.tip+'・雇用'+d.jobs+'人・維持'+d.up+'万／月':'建設費の4割を回収')+
+   items.map(t=>'<b>'+t+'</b>').join('')+
+   '<div>月収支 '+sign(m.net)+' → '+coinVal(look.net)+'　電力余裕 '+sign(look.power-look.need)+'</div></div>'+
+   '<div class="refCommit">'+btn('reefCancel','戻る','soft')+btn('reefCommit',plan.ok?paid+'　'+b:'資金不足　あと'+fmt(-plan.next.cash)+'万','key',!plan.ok)+'</div>'
+ }else{
+  let context=moving?'移したい先を地図で選ぶ':occupied?reefKits[old].tip+'・維持'+reefKits[old].up+'万／月':'海の＋を選んで、建てたい施設をタップ';
+  if(!moving&&v.help>=0)context=reefLinks[calls[v.help].pair].name+'　'+reefOfferName(calls[v.help])+'を隣同士に';
+  const nearby=around.map(n=>reefPair(old,r.sites[n])).filter(n=>n>=0);
+  html+='<div class="refInfo">'+context+(!moving&&nearby.length?'<b>'+[...new Set(nearby)].map(k=>reefLinks[k].perk).join('・')+'</b>':'')+'</div>';
+  if(moving)html+=btn('reefCancel','移設をやめる','soft block');
+  else if(occupied)html+='<div class="refMoves">'+btn('reefMove','移設・入替　'+(s.rp>=40?'40 pt':'120万'),'soft')+btn('reefKit:-1','撤去','hollow')+'</div>'
+ }
+ if(!plan&&!moving&&!tuning)html+='<div class="refRow">'+btn('reefFleet',ic('flag')+' 船団 '+r.stamps.filter(Boolean).length+'/6','soft')+btn('reefUndo',ic('undo')+' 戻す','hollow',!hasReefUndo())+btn('reefNext','翌月 '+ic('go'),'go')+'</div>';
+ html+='<div class="refHead"><b>寄港のリクエスト</b><small>'+(m.reef?.count?'あと'+(24-r.age%24)+'か月':'開発から24か月')+'</small></div>'+
+ (calls[0].master?'<div class="refDuo">金印　各船の目標達成 ＋ 同時寄港 '+r.together+' / 6月</div>':'')+
+ calls.map((p,j)=>reefRequest(p,j)).join('');
+ if(s.reef?.last?.length){
+  const win=reefSchedule(r,Math.floor((r.age-1)/24)).filter(p=>r.last.includes(p.pair));
+  html+=btn('reefFleet',win.map(p=>reefLinks[p.pair].ship+'　'+(p.gold?'金印':reefCount(r.stamps[p.pair])===1?'仲間入り！':'海印')).join('・')+' ›','key block')
+ }
+ html+=fold('次の寄港先・遊び方',para(reefSchedule(r,Math.floor(r.age/24)+1).map(p=>reefOfferName(p)+' ＋ '+reefCalls[p.goal][0]+p.target+reefCalls[p.goal][2]).join('<br>'))+
+  para('2施設を隣同士に。島で住民が働き、その月の条件を満たすと毎月36〜60万円。途中で途切れても、その期の達成月数は残ります。')+
+  para('初達成で船が仲間入り。船を1隻選ぶと島に特典がつきます。6隻×6つの条件で海印は全36種。現在 '+marks+'個です。')+
+  para('2巡目からは各船の目標を達成し、同じ期間中に2隻が一緒に6か月寄港すると金印に変わります。')+
+  para('24か月で寄港する船と条件が交代。依頼を見送っても罰金はありません。移設は研究点40pt、足りない時は120万円。')+
+  para('隣同士の特典は種類ごとに1回。撤去・建て替えは建設費の4割を回収。月収支には購入後の配当を反映し、整備と契約の精算は含みません。'));
+ modal('reef','沖合開発',html,keep);drawPanel('seaRing',280,()=>reefBase(map),t=>reefFront(t,map,index))
+}
+function reefFleetPanel(){
+ const r=s.reef||newReef();
+ const html='<div class="refHead"><b>旗艦を1隻選ぶ</b><small>海印 '+total(r.stamps.map(reefCount))+' / 36'+(r.age>=432?'・金印 '+total(r.gold.map(reefCount)):'')+'</small></div>'+
+ reefLinks.map((link,i)=>{
+  const active=r.flag===i,open=!!r.stamps[i];
+  const seals=['宿','鉱','海','職','電','店'].map((v,n)=>'<i class="'+(r.gold[i]&(1<<n)?'gold':r.stamps[i]&(1<<n)?'stamp':'')+'">'+v+'</i>').join('');
+  return btn('reefFlag:'+i,sketch(flagSprite(i))+'<span><b>'+link.ship+'　'+(active?'運航中':open?'':'未獲得')+'</b><small>'+link.gift+'</small><small>'+link.ends.map(islandLabel).join(' ＋ ')+'</small><span class="refSeals">'+seals+'</span></span><b>'+reefCount(r.stamps[i])+'/6</b>','refShip'+(active?' flying':''),active||!open)
+ }).join('')+stepBack('reef','沖合開発へ');
+ modal('fleet','ミラの船団',html)
+}
+function reefAction(f,id){
+ if(!f.startsWith('reef'))return false;
+ const k=Number(id),v=reefView,r=s.reef||newReef();
+ if(!m.has||practice)return true;
+ if(f==='reef'){reefPanel();return true}
+ if(f==='reefFleet'){reefFleetPanel();return true}
+ if(f==='reefFlag'&&view==='fleet'){
+  if(reefWork(s,'flag',k)?.ok){stash();buildReef(s,'flag',k);refresh();reefFleetPanel()}return true
+ }
+ if(!v||view!=='reef')return true;
+ if(f==='reefSite'&&reefIndex(k)){
+  if(v.op==='move')reefPanel(v.i,{...v,k},true);
+  else if(v.op==='place'&&v.k>=0&&r.sites[k]!==v.k)reefPanel(k,{...v,i:k},true);
+  else reefPanel(k,null,true)
+ }else if(f==='reefKit')reefPanel(v.i,{...v,op:'place',k,help:-1},true);
+ else if(f==='reefMove')reefPanel(v.i,{...v,op:'move',k:-1,help:-1},true);
+ else if(f==='reefCancel')reefPanel(v.i,null,true);
+ else if(f==='reefPriority'&&v.op==='priority'){
+  const pick=reefPriority(m.reef.calls[v.help]);
+  if(pick){stash();s.focus=pick.focus;refresh(false);reefPanel(v.i)}
+ }else if(f==='reefCommit'){
+  if(!reefWork(s,v.op,v.i,v.k)?.ok)return true;
+  stash();buildReef(s,v.op,v.i,v.k);refresh();
+  reefPanel(v.op==='move'?v.k:v.i)
+ }else if(f==='reefUndo'&&hasReefUndo()){
+  s=undo.pop();refresh();reefPanel(v.i)
+ }else if(f==='reefCall'&&callsIndex(k)){
+  const p=reefCallsNow(r,m)[k],pick=offerChoice(p,r),next=pick.need[0];
+  if(p.hits>=p.months&&(!p.master||p.gold||p.ready))reefFleetPanel();
+  else if(next)reefPanel(next.i,{...reefChoice(next.i),op:pick.move?'move':'place',k:next.k,help:k});
+  else if(reefPriority(p))reefPanel(pick.pair[0],{...reefChoice(pick.pair[0]),op:'priority',help:k});
+  else if(!p.ready&&m.market.locals&&p.goal<2){
+   const dest=r.sites.indexOf(-1),type=p.goal===0?0:3,sector=p.goal===0?2:1;
+   if(dest>=0&&m.ship[sector]>=m.made[sector])reefPanel(dest,{...reefChoice(dest),op:'place',k:type});
+   else trade()
+  }
+  else if(!p.ready&&m.market.locals&&p.goal===2)policy();
+  else if(!p.ready&&m.market.locals&&p.goal===4){const i=r.sites.indexOf(-1);if(i>=0)reefPanel(i,{...reefChoice(i),op:'place',k:2});else policy()}
+  else if(!p.ready)marketPanel();
+  else reefFleetPanel()
+ }else if(f==='reefNext'){
+  const now=s.t;speed(0);advance();if(now===s.t)budget();else reefPanel(v.i,null,true)
+ }
+ return true
+}
+function callsIndex(k){return k===0||k===1}
+
 // ui
 const $=id=>document.getElementById(id),dlg=$('dlg'),content=$('content'),key='mira:tideways:1:',slotTitles=playTitles;
 const symbols={plus:'M12 4v16M4 12h16',minus:'M4 12h16',fit:'M3 9V3h6m6 0h6v6m0 6v6h-6m-6 0H3v-6',undo:'M9 4L3 10l6 6M4 10h11a6 6 0 010 12h-3',play:'M6 4l13 8L6 20Z',pause:'M8 5v14m8-14v14',go:'M4 12h16m-7-7 7 7-7 7',book:'M12 6Q6 3 2 5v15q4-2 10 1 6-3 10-1V5q-4-2-10 1v15',trade:'M3 13l9 3 9-3-3 6H6zM6 13V8h12v5M9 8V4h6v4M2 22h20',lab:'M8 2h8m-6 0v8L4 19q-1 3 2 3h12q3 0 2-3l-6-9V2M7 15h10',eye:'M2 12Q12 -4 22 12Q12 28 2 12ZM15 12a3 3 0 11-6 0 3 3 0 116 0',policy:'M2 8l10-6 10 6zM3 21h18M5 18h14M6 10v6m6-6v6m6-6v6',help:'M21 12a9 9 0 11-18 0 9 9 0 1118 0ZM9 9a3 3 0 116 0c0 3-3 2-3 5m0 3v.1',money:'M3 6L17 2v4M3 6h18v14H3zM21 10h-6v6h6',eco:'M4 17C0 9 9 6 20 3c0 10-1 18-12 16M3 22l12-12',up:'M3 17l7-8 4 5 7-10m-6 0h6v6',flag:'M5 22V3m0 1c5-4 9 4 15 0v11c-6 4-10-4-15 0',map:'M3 4l6 2 6-2 6 2v14l-6-2-6 2-6-2ZM9 6v14m6-16v14',more:'M4 6h16M4 12h16M4 18h16'};
@@ -405,6 +582,7 @@ function load(n,v=get(n)){
    const arrays=[a.news,a.ledger,a.sent,a.rep,a.tech,a.wins,a.awards,a.ways.memo,a.ways.lines,a.ways.stock,a.ways.built];
    if(!arrays.every(Array.isArray)||!Number.isSafeInteger(a.t)||a.t<0||!Number.isFinite(a.cash)||!a.wear||
     !Object.keys(a.b).every(i=>plots.includes(+i)&&Object.hasOwn(defs,a.b[i])))throw Error();
+   if(a.reef!=null&&!validReef(a.reef))throw Error();
    if(a.cup&&(!Array.isArray(a.cup.history)||!Array.isArray(a.cup.best)||!Array.isArray(a.cup.wins)))throw Error();
    const info=inspect(a);if(a.cup?.race)cupForecast(a,info);return a
   }catch{protectedSlots.add(n)}
@@ -458,6 +636,8 @@ function advance(){
  undo=[];refresh(false);
  const result=s.cup?.history[0];
  if(result&&s.t===result.quarter*3+3&&!dlg.open){say('群島杯「'+result.name+'」 '+result.rank+'位　'+(result.rank===1?'港に優勝旗が届きました！':'結果はカップのボタンから'));return}
+ if(s.reef?.last?.length&&!dlg.open){say('沖合　'+s.reef.last.map(i=>reefLinks[i].ship).join('・')+'が新しい印を獲得！');return}
+ if(m.reef?.count&&s.reef.age%24===0&&!dlg.open&&!m.rough&&m.net>=0){say('沖合　'+m.reef.calls.map(p=>reefLinks[p.pair].ship).join('と')+'から新しい依頼');return}
  if(opening){say('星渡りの夜　港に灯りの船が集まりました');return}
  let latest=s.ways.memo[0];if(latest&&latest!==prev&&(/実用化|帰港。|開きました|見送り|可決|成績|予報/).test(latest[1]))say(latest[1]);
 }
@@ -465,10 +645,17 @@ function refresh(rebuild=true){
  if(!s.ways.festival)night=false;
  m=inspect(s);updateMarker();updateWatch();save();refreshScenery();flowMap();header();side();dock();lastPaint=0;
 }
+// Preserve a focused button and its event target across identical monthly updates.
+const stableMarkup=new WeakMap();
+function updateBar(id,html){
+ const node=$(id);
+ if(stableMarkup.get(node)===html)return;
+ node.innerHTML=html;stableMarkup.set(node,html)
+}
 function header(){
  let stat=(i,n,value,action)=>btn(action,'<small>'+ic(i)+n+'</small><b>'+value+'</b>','stat');
- $('stats').innerHTML=stat('money','資金',fmt(s.cash)+'万','budget')+stat('up','月の見込',tone(m.net)+'万','budget')+stat('trade','船便',(m.sum-m.air)+' / '+m.slots,'trade')+stat('eco','海の豊かさ',s.eco+'%','policy')+stat('flag','支持率',m.support+'%','policy');
- $('clock').innerHTML='<time>'+month(s.t)+'<small>'+m.wx+'　'+(pace?pace===1?'自動':'早送り':'停止中')+'</small></time>'+btn('play',ic(pace?'pause':'play')+(pace?'停止':'自動'),'ctrl',!m.has)+btn('faster','×3',pace===3?'key':'ctrl',!m.has,'3倍速の切り替え')+btn('step','翌月'+ic('go'),'key',!m.has)
+ updateBar('stats',stat('money','資金',fmt(s.cash)+'万','budget')+stat('up','月の見込',tone(m.net)+'万','budget')+stat('trade','船便',(m.sum-m.air)+' / '+m.slots,'trade')+stat('eco','海の豊かさ',s.eco+'%','policy')+stat('flag','支持率',m.support+'%','policy'));
+ updateBar('clock','<time>'+month(s.t)+'<small>'+m.wx+'　'+(pace?pace===1?'自動':'早送り':'停止中')+'</small></time>'+btn('play',ic(pace?'pause':'play')+(pace?'停止':'自動'),'ctrl',!m.has)+btn('faster','×3',pace===3?'key':'ctrl',!m.has,'3倍速の切り替え')+btn('step','翌月'+ic('go'),'key',!m.has));
 }
 const namesPriority=['高値順','水産','鉱工','観光'];
 function selectors(){return '<div class="pick">'+namesPriority.map((name,i)=>btn('priority:'+ (i-1),name,s.focus===i-1?'on':'')).join('')+'</div>'}
@@ -494,8 +681,8 @@ function hint(){
 const narrowMap=matchMedia('(max-width:960px)');
 narrowMap.addEventListener('change',()=>{if(m)side()});
 function side(){
- $('helpBtn').innerHTML=ic('help');
- $('controls').innerHTML=btn('wide',wideView?'戻る':ic('eye')+'<span>眺める</span>','viewMode',false,wideView?'通常の画面へ':'街を眺める')+btn('undo',ic('undo'),'',!undo.length,'当月の操作を戻す')+btn('zoomOut',ic('minus'),'',false,'縮小')+btn('fit',ic('fit'),'',false,'全景')+btn('zoomIn',ic('plus'),'',false,'拡大');
+ updateBar('helpBtn',ic('help'));
+ updateBar('controls',btn('wide',wideView?'戻る':ic('eye')+'<span>眺める</span>','viewMode',false,wideView?'通常の画面へ':'街を眺める')+btn('undo',ic('undo'),'',!undo.length,'当月の操作を戻す')+btn('zoomOut',ic('minus'),'',false,'縮小')+btn('fit',ic('fit'),'',false,'全景')+btn('zoomIn',ic('plus'),'',false,'拡大'));
  quick();townQuick();cupTab();
  if(!narrowMap.matches){
   let p=s.deal;
@@ -511,8 +698,8 @@ function side(){
   if(!persistent)board+=note('この環境では保存ができません。',true);
   $('detail').innerHTML=board;showArt($('detail'));
  }else if($('detail').childElementCount)$('detail').replaceChildren();
- $('bar').innerHTML=btn('trade','優先　' +namesPriority[s.focus+1]+' ▾')+btn('budget','働き手 '+m.hands+'/'+m.labor+'　電力 '+m.need+'/'+m.power,'',false,'財政・整備');
- $('actions').innerHTML=btn('growth',lightbulb()+'ヒント','getHint')+btn('trade',ic('trade')+'取引')+btn('policy',ic('policy')+'政策')+btn('lab',ic('lab')+'研究',labs.some((l,i)=>l[1]<=s.rp&&!s.tech.includes(i))?'dot':'')+btn('journal',ic('book')+'記録')
+ updateBar('bar',btn('trade','優先　' +namesPriority[s.focus+1]+' ▾')+btn('budget','働き手 '+m.hands+'/'+m.labor+'　電力 '+m.need+'/'+m.power,'',false,'財政・整備'));
+ updateBar('actions',btn('growth',lightbulb()+'ヒント','getHint')+btn('trade',ic('trade')+'取引')+btn('policy',ic('policy')+'政策')+btn('lab',ic('lab')+'研究',labs.some((l,i)=>l[1]<=s.rp&&!s.tech.includes(i))?'dot':'')+btn('journal',ic('book')+'記録'));
 }
 function dock(){
  let d=defs[tool],tray=$('tray');
@@ -546,7 +733,7 @@ document.addEventListener('click',e=>{
  let button=e.target.closest('button[data-do]');if(!button||button.disabled)return;
  let [f,id]=button.dataset.do.split(':'),i=Number(id);
  if(planLine&&!['buildLine','backPlan','zoomIn','zoomOut','fit','cancelPlan'].includes(f)){cancelPlan();side()}
- if(cupAction(f,id)||townAction(f,id)||growthAction(f,id)||handleAdvice(f,id))return;
+ if(reefAction(f,id)||cupAction(f,id)||townAction(f,id)||growthAction(f,id)||handleAdvice(f,id))return;
  switch(f){
  default:projectAction(f,i);break;
  case 'play':speed(pace?0:1);break;
@@ -576,6 +763,7 @@ document.addEventListener('click',e=>{
  case 'offer':offerSheet(i);break;
  case 'slots':slots();break;
  case 'switch':switchTo(i);break;
+ case 'lite':toggleLite();if(view==='help')instructions();else slots();break;
  case 'motion':motion=!motion;lastPaint=0;slots();break;
  case 'reset':if(showcase)break;modal('confirm',playTitles[slot]+'を最初からやり直しますか？',para('群島編のこの枠だけを初期状態に戻します。ほかの枠には影響しません。')+'<div class="flex">'+btn('slots','戻る','soft')+btn('start:'+slot,'やり直す','key')+'</div>');break;
  case 'start':switchTo(i,true);break;
@@ -658,7 +846,7 @@ function release(e){
   if(drag.held){
    const [x,y]=eventPos(e),i=tileAt(...toWorld(x,y));
    if(x>=0&&x<cam.w&&y>=0&&y<cam.h&&planPreview?.ok&&planPreview.i===i&&planPreview.tool===tool&&!s.b[i]&&!dlg.open)plot(i)
-  }else if(!drag.moved){if(e.pointerType==='touch'&&cam.scale<.59&&tool!=='port'&&plots.includes(drag.i)&&tool!=='see'&&!s.b[drag.i]){focusTile(drag.i);say('拡大しました。建設する区画をタップ。')}else plot(drag.i)}
+  }else if(!drag.moved){if(e.pointerType==='touch'&&cam.scale<.59&&tool!=='port'&&plots.includes(drag.i)&&tool!=='see'&&!s.b[drag.i]){focusTile(drag.i);say('拡大しました。建設する区画をタップ。')}else if(!pickReef(drag.x,drag.y))plot(drag.i)}
   else if(drag.road){
    if(roadPreview.length&&roadPreview.length*defs.road[1]<=s.cash){
     stash();roadPreview.forEach(i=>{place(s,'road',i);fx.push({i,time:performance.now()})});refresh()

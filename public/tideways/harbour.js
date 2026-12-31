@@ -82,7 +82,7 @@ const stamp=(n,goal,tag)=>'<div class="stamp"><span>'+tag+'</span><b>'+n+' / '+g
 const stepBack=(a,t)=>btn(a,'‹　'+t,'hollow block');
 const autoName=()=>s.focus<0?'おまかせ':sectors[s.focus]+'優先';
 function boardSkin(name){
- const dep={market:'money',cup:'flag',podium:'flag',trade:'trade',bonds:'seal',offer:'seal',list:'book',policy:'policy',lab:'lab',budget:'money',rail:'map',sea:'map',house:'flag',journal:'book',catalog:'plus',town:'flag',tile:'eye',renew:'up',rebuild:'up',badge:'flag',aid:'money',tech:'lab',slots:'book',routeBill:'flag',help:'help',confirm:'help',price:'money'};
+ const dep={reef:'map',fleet:'flag',market:'money',cup:'flag',podium:'flag',trade:'trade',bonds:'seal',offer:'seal',list:'book',policy:'policy',lab:'lab',budget:'money',rail:'map',sea:'map',house:'flag',journal:'book',catalog:'plus',town:'flag',tile:'eye',renew:'up',rebuild:'up',badge:'flag',aid:'money',tech:'lab',slots:'book',routeBill:'flag',help:'help',confirm:'help',price:'money'};
  const on=dep[name];dlg.dataset.scene=name;dlg.classList.toggle('theatre',!!on);dlg.classList.toggle('still',!motion);
  const top=$('head').firstElementChild,em=top.querySelector('.eyebrow');
  if(!on){em.textContent='MIRA';return}
@@ -213,7 +213,7 @@ function discovery(k){
 }
 function budget(keep=false){
  const cost=m.worn.reduce((a,i)=>a+(s.b[i]==='road'?3:18),0);
- const rows=[['船便・水上機の売上',m.gross],['運賃',-m.shipping],['離島からの帰港',m.incomeTrade],['鉄道運賃',m.transit.toll],['鉄道維持・臨時輸送',-m.transit.cost],['航路補助',m.aid],['島の商店街',m.market.sales],['地区・催し',m.city.cash-m.market.sales],['島外の働き手への分配',-m.market.fee],['施設維持',-m.up],['人手・電力・協定',-m.outsourcing],['整備の遅れ',-m.waste],['借入返済（残高 '+fmt(s.debt)+'万）',-m.bond],['島民配当',-m.dividend]];
+ const rows=[['船便・水上機の売上',m.gross],['運賃',-m.shipping],['離島からの帰港',m.incomeTrade],['鉄道運賃',m.transit.toll],['鉄道維持・臨時輸送',-m.transit.cost],['航路補助',m.aid],['島の商店街',m.market.sales],['地区・催し',m.city.cash-m.market.sales-(m.reef?.bonus||0)],...(m.reef?[['沖合への寄港',m.reef.bonus],['沖合の維持',-m.reef.fee]]:[]),['島外の働き手への分配',-m.market.fee],['施設維持',-m.up+(m.reef?.fee||0)],['人手・電力・協定',-m.outsourcing],['整備の遅れ',-m.waste],['借入返済（残高 '+fmt(s.debt)+'万）',-m.bond],['島民配当',-m.dividend]];
  const gain=total(rows.map(r=>Math.max(0,r[1]))),pay=gain-m.net;
  let a=mural(2,'国庫',fmt(s.cash)+' 万円',s.debt?'借入 '+fmt(s.debt)+'万':s.last?'前月 '+sign(s.last.delta)+'万':'借入なし')+
  (s.debt>=1800?note('追加融資は停止中です。',true)+btn('aid','財政再建の条件を見る','key block'):'')+

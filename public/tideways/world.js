@@ -148,16 +148,19 @@ function building(k,i=0){
 }
 function blades(t){
  move(2,-32);c.rotate(t*1.16);
+ mini('rotor',-26,-26,52,52,()=>{
  for(let j=0;j<3;j++){c.rotate(tau/3);poly('#fff9de',[0,0,-2,-6,0,-24,2,-6],'#739198',.55);line('#e76243',1.6,0,-22,0,-19)}
- oval('#347893',0,0,2.7);back()
+ oval('#347893',0,0,2.7)
+ });back()
 }
 function ferry(x,y,t,k=1,freight=false,flip=false){
  move(x,y+1.15*sin(t*2.2),k);if(flip)c.scale(-1,1);
  c.rotate(-.075+sin(t*.9)*.02);
- for(let h of [-1,1])for(let j=0;j<21;j++){
+ for(let h of [-1,1])for(let j=0;j<21;j+=cam.scale<.65?3:1){
   let a=(t*19+j*5)%105;
   line('rgba(222,255,247,'+(1-a/106)*.54+')',1.4,-36-a,h*(5+a*.17)+2*sin(j*3.1),-43-a,h*(6+a*.18))
  }
+ mini(freight?'freight':'ferry',-56,-42,114,60,()=>{
  oval('#00476b70',1,7,54,9);oval('#d8fcf0',2,3,53,8);
  poly('#143857',[-48,-7,51,-11,36,5,24,8,-26,8,-44,4]);poly('#e46436',[-44,1,37,2,46,-4,38,5,27,7,-28,7,-44,4]);
  poly('#eee4c7',[-48,-8,-37,-16,27,-17,51,-11,30,-6,-38,-4]);
@@ -172,13 +175,16 @@ function ferry(x,y,t,k=1,freight=false,flip=false){
   for(let j=0;j<5;j++){rect(['#cf5c49','#eda14b','#3c98a7','#c06142','#d6a13d'][j],-21+j*11,-19,10,11);line('#ffdfa0',1.7,-21+j*11,-19,-12+j*11,-19)}
   rect('#f6f1db',-39,-26,14,19);rect('#f8f8f5',-42,-27,19,7);rect('#275069',-41,-25,16,3);flag(-32,-26,12)
  }
- line('#f7f8db',1.2,-44,0,35,0,49,-9);back()
+ line('#f7f8db',1.2,-44,0,35,0,49,-9)
+ });back()
 }
 function shipsAndSky(t){
  seaGlitter(t);
  let u=(t*.018+.45)%1,v=(t*.014+.61)%1;
- ferry(1380*u-690,303-35*cos(u*tau),t,.75+Math.min(.13,m.ship[2]*.035),false);
- ferry(690-1380*v,-322+28*cos(v*tau),t,.63,true,true);
+ const a=1380*u-690,b=690-1380*v,h=channelY(a,303-35*cos(u*tau));
+ if(m.reef?.flag>=0)reefSail(m.reef.flag,a,h,t,1.16);
+ else ferry(a,h,t,.75+Math.min(.13,m.ship[2]*.035),false);
+ ferry(b,channelY(b,-322+28*cos(v*tau),true),t,.63,true,true);
  for(let j=0;j<12;j++){
   let a=t*.22+j*2.13,x=cos(a)*(488+37*(j%3)),y=sin(a)*263-14;
   let b=sin(j*3+t*3.8)*3;
@@ -210,7 +216,7 @@ function animate(t){
   if(warn){oval('#ad4131',x,y-15,10);word(warn,x,y-14,12,'#fff')}
  }
  if(m.air)seaplane(t);
- if(m.perks[1])ferry(1440*((t*.017+.1)%1)-720,-266-24*sin(t*.45),t,.76,true,false);
+ if(m.perks[1]){let x=1440*((t*.017+.1)%1)-720;ferry(x,channelY(x,-266-24*sin(t*.45),true),t,.76,true,false)}
  if(m.perks[0])for(let i of m.a.boat){if(near(m.city.green,i,2)){let [x,y]=point(i);for(let j of adj(i))if(!isLand(j)){let [u,v]=point(j);move((u+x)/2,(y+v)/2+8+sin(t));for(let h=-1;h<=1;h++){line('#754538',3,h*6-7,-h*3-4,h*6+7,-h*3+4);oval('#fff1c0',h*6+7,-h*3+4,2)}back();break}}}
  if(m.rough||m.wx==='長雨'){
   rect('#12446330',-1200,-1000,2400,2000);
@@ -230,7 +236,7 @@ function redrawArt(){
 }
 function resize(){
  let w=frame.clientWidth,h=frame.clientHeight;cam.w=w;cam.h=h;
- const d=Math.min(devicePixelRatio,compactDraw?1.25:2);canvas.width=Math.floor(w*d);canvas.height=Math.floor(h*d);rescale();if(hotSite)focusAdvice()
+ const d=Math.min(devicePixelRatio,liteView?1:compactDraw?1.25:2);canvas.width=Math.floor(w*d);canvas.height=Math.floor(h*d);rescale();if(hotSite)focusAdvice()
 }
 function rescale(){
  cam.scale=Math.min((cam.w-8)/1080,(cam.h-16)/715)*cam.z;
@@ -240,14 +246,14 @@ function rescale(){
 function toWorld(x,y){return [(x-cam.w/2-cam.x)/cam.scale,(y-cam.h/2-cam.y)/cam.scale]}
 function zoom(z,x=cam.w/2,y=cam.h/2){let [a,b]=toWorld(x,y);cam.z=clamp(z,1,Math.min(11,4.35*cam.z/cam.scale));rescale();cam.x=x-cam.w/2-a*cam.scale;cam.y=y-cam.h/2-b*cam.scale;rescale()}
 function paint(now){
- requestAnimationFrame(paint);if(document.hidden||lastPaint>0&&(!motion||now-lastPaint<(dlg.open?view==='choose'||view==='cup'||view==='market'||view==='podium'?Infinity:112:32)))return;
+ requestAnimationFrame(paint);if(document.hidden||lastPaint>0&&(!motion||now-lastPaint<(dlg.open?view==='choose'||view==='reef'||view==='fleet'||view==='cup'||view==='market'||view==='podium'?Infinity:112:liteView&&!drag?48:32)))return;
  drawBudget(now);lastPaint=now;visibleRect=[...toWorld(0,0),...toWorld(cam.w,cam.h)];
  const t=motion?now/1000:0,{w,h,scale}=cam;
  if(sunStart===null)sunStart=t;const L=sunPosition(t);lastLight=L;clockPaint(L);sceneryTime=t;
  c=ct;c.setTransform(canvas.width/w,0,0,canvas.height/h,0,0);c.lineJoin='round';c.lineCap='round';
  rect(grad(0,0,w*.35,h,'#156b83','#148c9f','#1a92a5','#116780'),0,0,w,h);
  move(w/2+cam.x,h/2+cam.y,scale);
- c.drawImage(layer,-590,-374,1180,748);coastLife(t,L);streetActivity(t,L);shipsAndSky(t);
+ drawGround(scale);coastLife(t,L);streetActivity(t,L);reefTown(t,L);shipsAndSky(t);
  if(tool!=='see')drawBuildGrid();
  animate(t);newArt(t);
  if(night&&tool==='see'&&!planLine&&s.ways.festival)nightLights(t);else {dusk(t,L);if(motion&&s.ways.festival&&L.dark>.6&&tool==='see'&&!planLine){c.save();c.globalAlpha=(L.dark-.6)*2.5;festivalSky(t);c.restore()}}
@@ -278,7 +284,15 @@ function paint(now){
 
 // lightweight
 // Rendering stays independent of the simulation and the camera.
-let compactDraw=false,lagFrames=0,lastDrawTime=0,visibleRect=[-1e5,-1e5,1e5,1e5];
+const displayKey='mira:tideways:lite';
+let liteView=false;
+try{liteView=localStorage.getItem(displayKey)==='on'}catch{}
+function toggleLite(){
+ liteView=!liteView;compactDraw=liteView;lagFrames=0;
+ try{localStorage.setItem(displayKey,liteView?'on':'off')}catch{}
+ resize()
+}
+let compactDraw=liteView,lagFrames=0,lastDrawTime=0,visibleRect=[-1e5,-1e5,1e5,1e5];
 const onMap=(x,y,m=40)=>x+m>=visibleRect[0]&&x-m<=visibleRect[2]&&y+m>=visibleRect[1]&&y-m<=visibleRect[3];
 function drawBudget(now){
  const dt=now-lastDrawTime;lastDrawTime=now;
@@ -457,6 +471,25 @@ function deckPreview(i){
 }
 function toolSuffix(k){
  return k==='road'?'なぞって道路を敷く':k==='see'?'建物をタップして整備・再開発':innerWidth<=760?'長押しで下見':defs[k][5]
+}
+
+// Cache the hulls and infrastructure, while wakes, lights and motion stay live.
+// Keys are a finite catalogue and are independent of the age of the town.
+const miniatureArt=new Map();
+function mini(key,x,y,w,h,fn){
+ if(cam.scale>.87){fn();return}
+ if(!miniatureArt.has(key))miniatureArt.set(key,buildSurface(w,h,()=>{c.translate(-x,-y);fn()}));
+ c.drawImage(miniatureArt.get(key),x,y,w,h)
+}
+let smallGround=null,groundKey='';
+function drawGround(scale){
+ if(scale*canvas.width/cam.w>.78){c.drawImage(layer,-590,-374,1180,748);return}
+ if(!smallGround||groundKey!==streetStamp){
+  groundKey=streetStamp;
+  if(!smallGround){smallGround=document.createElement('canvas');smallGround.width=1180;smallGround.height=748}
+  const ctx=smallGround.getContext('2d');ctx.clearRect(0,0,1180,748);ctx.drawImage(layer,0,0,1180,748)
+ }
+ c.drawImage(smallGround,-590,-374)
 }
 
 // streets
@@ -644,7 +677,12 @@ function smoothPath(ids,rail=false){
   return {x,y,dist:cumulative}
  })
 }
+let flowSignature=null;
 function flowMap(){
+ // Topology, upgrades and loading at each stop determine all these routes.
+ const signature=stageStamp+'/'+m.transit.active.map(l=>l.i).join(',')+'/'+m.ids.map(i=>m.transit.served[i]||0).join(',');
+ if(flowSignature===signature)return;
+ flowSignature=signature;
  moves=[];let work=[...m.a.inn,...m.a.kiln,...m.a.can,...m.a.boat,...m.a.mine,...m.a.lab,...m.ports];
  function add(path,type,seed,num=1){
   if(path.length<3)return;
@@ -746,15 +784,17 @@ function routePosition(a,t,light){
 }
 function streetActivity(t,light){
  let items=[];
+ const distant=compactDraw&&cam.scale<.57;
  const event=s.city?.episode,wet=m.rough||m.wx==='長雨';
  for(let a of moves){
+  if(distant&&a.type==='walk'&&a.id%2)continue;
   let obj=routePosition(a,t,light);if(obj)items.push(obj)
  }
  let active=0;
  for(let i of m.connected){
   const k=s.b[i],lot=lotFor(s,i),feast=event?.i===i;
   if(k==='road'||k==='wind'||active>76)continue;
-  const count=feast?7:k==='port'?(m.sum?5:2):k==='park'?3:k==='inn'?1+Math.min(m.ship[2],4):k==='home'?Math.min(4,1+Math.floor((lot?.pop||0)/28)):s.b[i]==='boat'?3:1;
+  const count=feast?7:distant?(k==='port'||k==='inn'?2:1):k==='port'?(m.sum?5:2):k==='park'?3:k==='inn'?1+Math.min(m.ship[2],4):k==='home'?Math.min(4,1+Math.floor((lot?.pop||0)/28)):s.b[i]==='boat'?3:1;
   const [x,y]=point(i);
   if(!onMap(x,y,35))continue;
   for(let j=0;j<count;j++){
@@ -775,7 +815,7 @@ function streetActivity(t,light){
   while(n<items.length&&items[n].depth<layer.depth)show(items[n++]);
   if(!onMap(layer.x,layer.y-34,68))continue;
   drawLotSprite(layer);
-  if(s.b[layer.i]==='park'&&rankOf(lotFor(s,layer.i))>1){
+  if(!distant&&s.b[layer.i]==='park'&&rankOf(lotFor(s,layer.i))>1){
    for(let j=-2;j<=2;j++){
     let f=(t*1.27+(j+2)*.16)%1;
     oval('#eefbf4',layer.x+j*3.8*f,layer.y-6-(13-j*j)*4*f*(1-f)+6*f,.9,1.2)
@@ -797,7 +837,7 @@ function siteCrane(i,t){
 }
 function celebrate(e,t){
  let [x,y]=point(e.i);move(x,y);
- if(e.part===2){kiosk(-13,10,'#d45038');kiosk(12,10,'#1f938c')}
+ if(e.part===2)mini('kiosks',-28,-14,56,35,()=>{kiosk(-13,10,'#d45038');kiosk(12,10,'#1f938c')})
  const n=e.part===2?10:6;
  for(let j of [-1,1])line('#79533d',1,j*24,2,j*24,-22);
  for(let j=0;j<n;j++){
@@ -856,12 +896,14 @@ function shine(x,y,r,gold='#ffac46',amt=1){
 function coastLife(t,L){
  // Short shadows at noon stretch toward the opposite side of the island at dusk.
  let dir=clamp((12-L.h)/5.8,-1,1);
- c.save();c.globalAlpha=(1-L.dark*.87)*.24;
+ c.save();c.globalAlpha=(1-L.dark*.87)*.24;c.beginPath();
  for(let i of m.connected){
   if(s.b[i]==='road'||s.b[i]==='park')continue;
   let [x,y]=point(i),o=lotFor(s,i),h=(s.b[i]==='wind'?38:rankOf(o)===3||o?.form===2?52:22),u=h*dir*.98,v=6+h*.12;
-  move(x,y);poly('#103342',[-11,-4,11,-4,u+11,v-3,u+2,v+3,u-10,v]);back();
+  if(!onMap(x,y,83))continue;
+  c.moveTo(x-11,y-4);c.lineTo(x+11,y-4);c.lineTo(x+u+11,y+v-3);c.lineTo(x+u+2,y+v+3);c.lineTo(x+u-10,y+v);c.closePath()
  }
+ c.fillStyle='#103342';c.fill();
  c.restore();
  if(!m.rough){
   c.save();c.globalAlpha=.55;
@@ -890,9 +932,11 @@ function coastLife(t,L){
   move(x,y+sin(phase*2)*.75,.78);
   c.rotate(-Math.atan(dy/dx)+sin(phase)*.04);
   if(dx<0)c.scale(-1,1);
+  mini('trawler',-19,-23,40,32,()=>{
   oval('#16516999',1,3,18,4.6);poly('#f9efc9',[-16,-4,18,-3,12,2,4,4,-14,3]);line('#b44633',1.8,-15,1,8,2,13,0);
   poly('#76b1b2',[-15,-4,9,-6,18,-3,4,0,-15,-1]);rect('#fff4df',-5,-9,12,7);rect('#2d596c',-4,-8,9,3);rect('#d46644',-7,-10,15,2);
-  line('#eaddaf',.8,-2,-10,-2,-20,5,-11);oval('#ffc75e',-2,-20,1.2);
+  line('#eaddaf',.8,-2,-10,-2,-20,5,-11);oval('#ffc75e',-2,-20,1.2)
+  });
   if(L.dark>.25)shine(4,-6,8,'#ffbe5e',L.dark);
   back()
  }
@@ -981,7 +1025,7 @@ function dusk(t,L){
   c.globalAlpha=shade;shine(x,y-3,13)
  }
  for(let [x,y] of [[1380*((t*.018+.45)%1)-690,303-35*cos(((t*.018+.45)%1)*tau)],[690-1380*((t*.014+.61)%1),-322+28*cos(((t*.014+.61)%1)*tau)]]){
-  shine(x-15,y-11,14);shine(x+8,y-11,9)
+  y=channelY(x,y,y<0);shine(x-15,y-11,14);shine(x+8,y-11,9)
  }
  for(let l of m.transit.active)for(let i of l.path.slice(1,-1)){let [x,y]=point(i);shine(x,y-12,5.8,'#b8e9ff',.9)}
  let e=s.city?.episode;
@@ -1116,8 +1160,27 @@ function trainRunning(l,t,idx){
   let d=f*(length-span*(num-1))+i*span;
   let [x,y]=sample(d),[a,b]=sample(d-6),[u,v]=sample(d+6);
   move(x,y-14,.53);c.rotate(Math.atan((v-b)/(u-a||.001)));if((u-a)*dir<0)c.scale(-1,1);
-  coach(0,0,1,inks[l.k],i===(dir>0?num-1:0));back()
+  const engine=i===(dir>0?num-1:0);
+  mini('rail'+l.k+engine,-22,-27,44,38,()=>coach(0,0,1,inks[l.k],engine));back()
  }
+}
+// Bound total track-cache memory even after many line changes or undos.
+const railMiniatures=new Map();
+function drawRail(l,t){
+ if(cam.scale>.87){trackShape(l,false,t);return}
+ const key=l.k+'/'+l.path.join('.');
+ let tile=railMiniatures.get(key);
+ if(!tile){
+  const pts=l.path.map(point),xs=pts.map(p=>p[0]),ys=pts.map(p=>p[1]);
+  const x=Math.min(...xs)-16,y=Math.min(...ys)-27;
+  const w=Math.max(...xs)-x+16,h=Math.max(...ys)-y+10;
+  if(w*h>180000){trackShape(l,false,t);return}
+  const img=buildSurface(w,h,()=>{c.translate(-x,-y);trackShape(l,false,t)},1);
+  tile={img,x,y};
+  if(railMiniatures.size>=4)railMiniatures.delete(railMiniatures.keys().next().value);
+  railMiniatures.set(key,tile)
+ }
+ c.drawImage(tile.img,tile.x,tile.y)
 }
 function newArt(t){
  let traffic=m.transit;
@@ -1126,18 +1189,20 @@ function newArt(t){
    let [x,y]=point(i);move(x,y);poly('#ff633427',diamond,'#ff9d618a',1.3);back()
   }
  }
- for(let l of traffic.active)trackShape(l,false,t);
+ for(let l of traffic.active)drawRail(l,t);
  traffic.active.forEach((l,i)=>trainRunning(l,traffic.served[l.i]?t:0,traffic.served[l.i]?i:0));
  if(planLine){trackShape(planLine,true,t);let [x,y]=point(planLine.i);label(x,y-36,lineNames[planLine.k],'#773c28')}
  const port=m.ports[0];
  if(port!==undefined){
   let [x,y]=point(port);
-  if(s.ways.built.includes(0)){move(x+8,y+12,.72);for(let h=0;h<4;h++)box(h*8,5+h*4,10,15,4,'#b48954','#654a2e','#ddac73');flag(25,15,31);back()}
-  if(s.ways.built.includes(1))lightHouse(x-23,y+4,.82);
-  if(s.ways.built.includes(2))councilHall(x+22,y-5,.5)
+  move(x,y);
+  if(s.ways.built.includes(0))mini('dock',-12,-22,72,58,()=>{move(8,12,.72);for(let h=0;h<4;h++)box(h*8,5+h*4,10,15,4,'#b48954','#654a2e','#ddac73');flag(25,15,31);back()})
+  if(s.ways.built.includes(1))mini('tower',-32,-42,19,50,()=>lightHouse(-23,4,.82));
+  if(s.ways.built.includes(2))mini('hall',-3,-55,53,60,()=>councilHall(22,-5,.5));
+  back()
  }
  harbourColours(t);
- if(s.ways.seaTrip)ferry(((t*.036+.62)%1)*1510-755,318-17*sin(t*.32),t,.92,true);
+ if(s.ways.seaTrip){let x=((t*.036+.62)%1)*1510-755;ferry(x,channelY(x,318-17*sin(t*.32)),t,.92,true)}
 }
 
 function nautical(w){
@@ -1163,7 +1228,8 @@ function nightLights(t){
  rect(grad(0,-390,0,372,'#0a113dde','#081347ac','#062853b9','#07143ecf'),-2600,-2600,5200,5200);
  const lantern=shine;
  c.globalCompositeOperation=compactDraw?'lighter':'screen';
- for(let i of m.connected){
+ if(compactDraw&&cam.scale<.86)softLights(t,{h:21.3});
+ else for(let i of m.connected){
   let [x,y]=point(i),k=s.b[i];
   if(k==='road'){
    if(i%2||m.transit.load[i])lantern(x-5,y-7,12,'#ffae49',.7);
@@ -1187,12 +1253,13 @@ function nightLights(t){
  back();lantern(px-23,py-28,22,'#ffda7b');
  let u=(t*.018+.45)%1,v=(t*.014+.61)%1;
  for(let [x,y] of [[1380*u-690,303-35*cos(u*tau)],[690-1380*v,-322+28*cos(v*tau)]]){
+  y=channelY(x,y,y<0);
   lantern(x-17,y-14,18,'#ffc355');lantern(x+12,y-14,13,'#ffb93d');
   for(let a=0;a<7;a++)line('#ffcc8088',1.9,x-10+4*sin(t+a),y+14+a*3,x+6+6*cos(a+t),y+14+a*3)
  }
- for(let j=0;j<180;j++){
+ for(let j=0;j<180;j+=compactDraw?2:1){
   let x=1700*rnd(j+308)-850,y=1100*rnd(j+783)-550;
-  if(x*x/300000+y*y/85000<1)continue;
+  if(!onMap(x,y,4)||x*x/300000+y*y/85000<1)continue;
   oval('#a3e6ffa1',x,y,.48+(.48+.48*sin(t*1.2+j)),.86);
  }
  c.restore();festivalSky(t)
@@ -1205,7 +1272,8 @@ function festivalSky(t){
   move(x,y,.94);
   c.rotate(.08*cos(a)+.035*sin(t*1.4+h));
   if(sin(a)<0)c.scale(-1,1);
-  for(let j=0;j<5;j++)line('#ffbe5a88',1.6,-7+4*sin(t*2+j+h),5+j*3,5+3*cos(t*2-j+h),5+j*3);
+  for(let j=0;j<5;j+=compactDraw?2:1)line('#ffbe5a88',1.6,-7+4*sin(t*2+j+h),5+j*3,5+3*cos(t*2-j+h),5+j*3);
+  mini('lantern'+(h%3===0),-24,-31,48,39,()=>{
   line('#c1f4ff91',1.2,-21,3,-11,4,13,3,19,1);
   poly('#181838',[-19,-5,-13,2,11,3,20,-6]);
   line('#ed8841',1.6,-15,-2,11,-1,17,-4);
@@ -1213,7 +1281,8 @@ function festivalSky(t){
   line('#eec9a0',1.1,-2,-4,-2,-27);
   poly('#fcedc7',[-4,-25,-5,-9,-16,-9]);poly('#f1944a',[-3,-26,-4,-22,-10,-26]);
   poly('#ffd588', [0,-21,1,-10,12,-10]);
-  for(let k of [-1,0,1]){rect('#ffd79c',k*8-2,-10,3,5);lantern(k*8,-9,13,h%3===0?'#ff7352':'#ffbb36',.86+.1*sin(t*2+h*3+k))}
+  for(let k of [-1,0,1]){rect('#ffd79c',k*8-2,-10,3,5);lantern(k*8,-9,13,h%3===0?'#ff7352':'#ffbb36',cam.scale>.87?.86+.1*sin(t*2+h*3+k):.86)}
+  })
   back()
  }
  for(let j=0;j<3;j++){
@@ -1227,7 +1296,7 @@ function festivalSky(t){
   }else{
    let span=(phase-.12)/.67,fade=clamp(1.41-span*1.45,0,1);
    const streak=new Path2D(),tips=new Path2D();
-   c.globalAlpha*=fade*.9;for(let p=0;p<56;p++){
+   c.globalAlpha*=fade*.9;for(let p=0;p<56;p+=compactDraw&&cam.scale<.65?2:1){
     let ang=p/56*tau,sz=(1-Math.exp(-span*4))*(p%3?98:58)*(.8+.2*rnd(p+j*19)),a=cos(ang)*sz,b=sin(ang)*sz*1.05;
     let g=span*span*78;
     streak.moveTo(x+a*.81,y+b*.81+g*.71);streak.lineTo(x+a,y+b+g);
@@ -1237,4 +1306,172 @@ function festivalSky(t){
   }
   c.restore()
  }
+}
+
+// atoll-art
+// Shared artwork for the offshore chart, the island and the fleet collection.
+const reefAssets=new Map(),reefWater=[[-392,-235],[0,-335],[392,-238],[411,267],[13,344],[-384,255]];
+const chartWater=[[82,85],[240,54],[398,85],[398,197],[240,223],[82,197]];
+const shipPaint=['#e56532','#3265ab','#0c9478','#a64035','#cb812c','#6551b1'];
+function reefSprite(k){
+ if(!reefAssets.has(k)){
+  const pic=buildSurface(110,100,()=>{
+   c.translate(55,69);
+   oval('#09557266',0,6,49,20);
+   oval('#52d8cd',0,3,46,19);oval('#bef8dc',0,4,42,18);
+   if(k<0){
+    oval('#fcdf99',1,1,27,10);oval('#fff4bb',-1,-1,21,9);
+    stone(-18,-3,.72);palm(8,-3,.8);return
+   }
+   for(let j=0;j<12;j++)oval('#07898d88',cos(j*2.4)*43,sin(j*2.4)*15,2+j%4,1.3);
+   if(k===0){
+    oval('#fff0bb',-4,0,36,14);oval('#56ad60',0,-4,29,11);
+    box(3,18,26,32,3,'#9f5937','#843f2a','#e8b878');
+    for(let j=0;j<6;j++)line('#965421',.55,3+j*4.8,15-j*2.6,-20+j*4.8,2-j*2.6);
+    block(3,0,19,18,19,'#ea6e38',0);block(-14,6,12,11,9,'#fc9140',0);
+    box(9,12,10,16,2,'#fff9e6','#bbd1d8','#42c8d3');line('#fdf8c4',1.5,1,5,10,10,25,2);
+    palm(-26,-3,1);palm(22,-3,.82);flag(15,0,21,'#ea623a')
+   }else if(k===1){
+    for(const [x,y,r] of [[-16,5,19],[16,5,18],[1,-8,20]]){
+     oval('#fef5cc',x,y,r,r*.52);oval('#26bec2',x,y,r-2,r*.47);
+     for(let j=0;j<9;j++){
+      const u=x+cos(2.2*j)*r*.66,v=y+sin(2.2*j)*r*.26;
+      oval(['#ff8367','#ffbea1','#fa606c','#ffe58a'][j%4],u,v,2.8,1.8)
+     }
+    }
+    const g=grad(-16,-29,15,-5,'#f0fdd2','#a4e6cf','#0d9198','#114662');
+    c.beginPath();c.arc(0,-8,16,Math.PI,tau);c.ellipse(0,-8,16,6,0,0,Math.PI);c.fillStyle=g;c.fill();
+    for(let j of [7,16]){c.beginPath();c.ellipse(0,-8,j,16,0,Math.PI,tau);c.lineWidth=1.5;c.strokeStyle='#fff1cd';c.stroke()}
+    line('#f3f5d4',1.3,-15,-8,0,-3,15,-8);palm(-26,-2,.72);palm(22,5,.64);
+    box(0,18,4,16,2,'#875a38','#583624','#dea761')
+   }else if(k===2){
+    box(0,19,34,34,7,'#d0e6d4','#266285','#659297');
+    for(let j of [-1,1]){
+     move(18*j,-1);box(0,8,11,11,9,'#dbe7d8','#165873','#ffbf41');
+     oval('#28526a',0,-12,11,10);oval('#a4c5be',0,-12,8.7,8);
+     for(let n=0;n<6;n++){let a=n*tau/6;line('#e7fff2',2,0,-12,cos(a)*7,-12+sin(a)*7)}
+     oval('#f79728',0,-12,3);back()
+    }
+    block(1,-6,10,8,15,'#023455',2);rect('#fac43f',-1,-44,3,24);rect('#ffedd5',-1,-39,3,4);oval('#dc521e',0,-44,3);
+    line('#ffcf55',1.6,-26,5,0,17,26,5)
+   }else{
+    box(1,19,34,33,6,'#cb9c67','#755643','#f5d894');
+    for(let x of [-14,8]){rect('#893d36',x-3,-38,7,30);rect('#fbecbd',x-3,-34,7,5);oval('#ffb769',x+.5,-38,4,2)}
+    block(-7,6,18,15,13,'#28657c',1);block(12,9,16,18,11,'#2a6c7c',1);
+    for(let j=0;j<5;j++)box(1+j*5,14-j*2.7,4,4,6,'#a4ede8','#189fb3','#f6ffe3');
+    line('#8f5228',3,25,3,25,-22,42,-29);line('#fdba43',2,24,3,24,-23,41,-30,24,-29,24,-22);
+    line('#49434a',.8,41,-30,41,-13);rect('#e3892f',38,-15,6,4)
+   }
+  },2);
+  reefAssets.set(k,pic)
+ }
+ return reefAssets.get(k)
+}
+function flagSprite(k){
+ const key=10+k;
+ if(!reefAssets.has(key))reefAssets.set(key,buildSurface(94,62,()=>{
+  c.translate(46,46);let col=shipPaint[k];
+  oval('#0a4d6180',-2,2,39,5);
+  poly('#153954',[-36,-9,39,-11,32,-1,19,3,-29,3]);
+  poly(col,[-35,-8,38,-10,33,-4,-32,-2]);
+  line('#ffde86',1.6,-36,-9,18,-9,39,-12);
+  if(k===0||k===5){
+   for(let j=0;j<(k===5?2:1);j++){
+    const x=k===0?-3:-18+22*j,h=k===0?39:30+j*7;
+    line('#723b22',1.2,x,-6,x,-h);poly('#fff9dc',[x-1,-h,x-1,-12,x-19,-12]);
+    poly(col,[x+1,-h+2,x+1,-12,x+17,-13]);
+    line('#fdd278',2,x+2,-h+9,x+8,-h+16)
+   }
+   if(k===0)poly('#ffdd97',[2,-35,18,-13,28,-14])
+  }else{
+   for(let j=0;j<(k===4?3:2);j++){
+    const left=-31+j*5,w=48-j*12,h=-16-j*7;
+    rect('#fdf5d6',left,h,w,7);rect(col,left,h-1,w,2);
+    for(let i=0;i<w-4;i+=5)rect('#184457',left+2+i,h+2,3,3)
+   }
+   if(k===1){for(let j=0;j<3;j++)rect(['#e17840','#eaca65','#4785bb'][j],6+j*8,-17,7,7)}
+   if(k===2){oval('#47b9c0',16,-15,9,7);line('#fbfff7',1,15,-20,15,-14)}
+   if(k===3){line('#ffce61',2,19,-11,19,-30,32,-26);line('#513524',1,31,-26,31,-15)}
+   flag(-14,k===4?-29:-22,10,col)
+  }
+ },2));return reefAssets.get(key)
+}
+function reefSail(k,x,y,t,scale=1,reverse=false){
+ move(x,y+1.3*sin(t*2.8),scale);if(reverse)c.scale(-1,1);
+ for(let i=0;i<6;i++){
+  let u=(t*22+i*6)%36,d=(i%2?1:-1)*(3+u*.16);
+  line('#d2ffff8a',1.6,-28-u,d,-33-u,d+sin(u*.4))
+ }
+ c.rotate(sin(t*1.3)*.025);c.drawImage(flagSprite(k),-46,-46,94,62);
+ const gold=s.reef?.gold[k];
+ if(gold){
+  line('#f6e8bd',1.25,-30,-9,-30,-28);
+  const y=-25+sin(4*t)*1.4;
+  poly('#ffca4c',[-30,-28,-39,y-3,-45,y,-39,y+3,-30,-21],'#fff6ad',.65);
+  if(gold===63)shine(-35,-25,11,'#ffc347',.8+.2*sin(t*3))
+ }
+ back()
+}
+function reefBase(r){
+ rect(grad(12,0,366,284,'#0a536c','#128dab','#42c7bb','#087492'),0,0,480,280);
+ for(let j=0;j<260;j++){
+  let x=rnd(j*137)*480,y=rnd(j*29+17)*280;
+  line(j%2?'#77e0de61':'#b2eee73d',.55+j%3*.32,x,y,x+3+rnd(j)*14,y-.9)
+ }
+ for(let j=0;j<6;j++){
+  let [x,y]=chartWater[j],[a,b]=chartWater[(j+1)%6];
+  let match=reefPair(r.sites[j],r.sites[(j+1)%6])>=0;
+  line('#074d6d55',match?7:3,x,y,a,b);
+  if(!match)c.setLineDash([5,6]);line(match?'#ffd575':'#abf2edbb',match?3:1.6,x,y,a,b);c.setLineDash([])
+ }
+ oval('#8be2cf',240,145,48,18);oval('#fff2b4',240,143,42,15);oval('#679450',240,141,35,12);
+ for(let j=0;j<9;j++)tree(211+7*j,143+4*sin(j),8+6*rnd(j),j%2);
+ lightHouse(238,147,.98);
+ for(let [x,y] of chartWater){
+  oval('#c2ffe97c',x,y,51,19);oval('#0b73776b',x,y,42,15)
+ }
+}
+function reefFront(t,r,sel){
+ for(let j=0;j<6;j++){
+  let [x,y]=chartWater[j],k=r.sites[j];
+  if(k>=0)c.drawImage(reefSprite(k),x-55,y-69+1.2*sin(t*1.9+j),110,100);
+  if(k===2)shine(x,y-44,7,'#ffbd52',.6+.4*sin(t*4));
+  if(k===3)for(let p=0;p<3;p++){
+   const a=(t*.45+p*.33)%1;
+   oval('#fff6da80',x-14+8*a,y-39-18*a,1+3*a)
+  }
+ }
+ const u=t*.23+1.8;
+ if(r.flag>=0)reefSail(r.flag,240+105*cos(u),146+34*sin(u),t,.65,sin(u)>0);
+ else ferry(232+103*cos(u),148+32*sin(u),t,.44,false,sin(u)>0);
+ for(let j=0;j<9;j++){
+  let x=(t*9+j*59)%510-15,y=32+sin(j*7.1+t*.4)*20;
+  line('#faffea',1.4,x-5,y-sin(t*3+j)*2,x,y+1,x+5,y-sin(t*3+j)*2)
+ }
+}
+function channelY(x,y,north=false){
+ if(!m.reef?.count)return y;
+ const offset=reefWater.reduce((best,[u,v],j)=>{
+  if(s.reef.sites[j]===-1||(v<0)!==north)return best;
+  const weight=1-ease((Math.abs(x-u)-66)/128);
+  return Math.max(best,weight*Math.max(0,north?y-v+87:v+67-y))
+ },0);
+ return north?y-offset:y+offset
+}
+function reefTown(t,L){
+ if(!m.reef?.count)return;
+ for(const [j,k] of s.reef.sites.entries())if(k>=0){
+  const [x,y]=reefWater[j];if(!onMap(x,y,88))continue;
+  c.drawImage(reefSprite(k),x-52,y-64+sin(t*1.7+j)*1.1,104,95);
+  if(L.dark>.23)shine(x,y-13,27,'#ffe695',L.dark);
+  if(k===2)shine(x,y-40,7,'#ffa134',.8+.2*sin(t*3))
+ }
+
+}
+function pickReef(x,y){
+ if(tool!=='see'||wideView||!m.reef?.count||planLine||hotSite)return false;
+ const [a,b]=toWorld(x,y);
+ if(plots.includes(tileAt(a,b)))return false;
+ let i=reefWater.findIndex(([u,v],j)=>s.reef.sites[j]>=0&&Math.hypot(u-a,v-13-b)<Math.max(42,16/cam.scale));
+ if(i<0)return false;reefPanel(i);return true
 }

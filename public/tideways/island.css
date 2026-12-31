@@ -903,3 +903,76 @@ svg.okMark{width:14px;height:14px}
 @media(max-width:395px){.starChart b{font-size:11px}}
 @media(max-width:353px){.starChart b,.starChart small{font-size:10px}.starChart{gap:3px}}
 @media(max-height:800px){.starChart div{padding:3px 1px}.starChart{margin:5px 0}}
+/* Six offshore sites. The buttons match the position of each platform on the chart. */
+.wayTabs .reefTab{color:#ffe298;background:#134e5f;box-shadow:inset 0 0 0 1px #9fdad677}
+.wayTabs .reefTab.won{color:#643e12;background:#ffca66}
+.refMap{position:relative;aspect-ratio:12/7;overflow:hidden;border-radius:15px;background:#177f91;box-shadow:0 2px 5px #47352028}
+#seaRing{display:block;width:100%;height:100%}
+#content .refMap .refPin{display:flex;justify-content:center;align-items:center;gap:4px;position:absolute;transform:translate(-50%,-50%);min-height:44px;height:30%;width:26%;border:none;padding:0;background:transparent;border-radius:35%;color:#fff;box-shadow:none}
+.refPin span,.refPin b{position:absolute;display:grid;place-items:center;background:#093e52eb;color:#fff;border:1px solid #b8e6d7bb;box-shadow:0 2px 5px #003e6044;font-size:12px}
+.refPin b{width:20px;height:20px;top:0;left:0;border-radius:50%;font-size:11px}
+.refPin span{border-radius:12px;bottom:0;min-width:32px;padding:2px 7px;line-height:1.25}
+.refPin:is(.chosen,.dest) span,.refPin:is(.chosen,.dest) b{background:#ffda76;border-color:#fff7cc;color:#493719}
+#content .refMap .refPin:is(.chosen,.dest){box-shadow:inset 0 0 0 2px #ffda76;background:#ffdd7320}
+.refPin:has(span:only-child) span{font-size:18px}
+#content .refMap .refPin.empty span{top:50%;bottom:auto;transform:translateY(-50%);width:36px;height:36px;min-width:0;font-size:21px;padding:0;border-radius:50%;line-height:1}
+.refHead,.refRow,.refCommit,.refMoves{display:flex;align-items:center;justify-content:space-between;gap:6px;margin:10px 0}
+.refHead b{font-size:15px}
+.refHead small,.refKits small,.refOrder small,.refShip small{color:#466060;font-size:12px;display:block}
+.refKits{display:grid;grid-template-columns:repeat(4,minmax(0,1fr));gap:5px}
+#content .refKit{position:relative;display:grid;justify-items:center;padding:4px 1px;border-radius:10px;border:1px solid #d3dacd;color:#134553;background:#fffdf5;font-size:13px}
+#content .refKit.selected{background:#ffedb5;border-color:#d89527;box-shadow:inset 0 0 0 1px #eaa431}
+#content .refKit:disabled{opacity:.7}
+#content .refKit .okMark{height:15px;width:15px;position:absolute;right:3px;top:2px;background:#965a19;color:white}
+#content .refKit canvas.sketch{width:100%;height:52px;object-fit:contain}
+.refInfo,.refPlan{background:#e0efe6;color:#104948;font-size:13px;padding:8px 10px;border-radius:10px;margin-top:7px;line-height:1.52}
+.refInfo b,.refPlan b{display:block;color:#796013}
+#content .refRow button,#content .refCommit button,#content .refMoves button{font-size:13px;min-height:40px;flex:auto;padding:6px 4px;gap:4px}
+#content .refCommit .key{flex:2.5}
+#content .refOrder,#content .refShip{width:100%;display:flex;align-items:center;text-align:left;gap:8px;border:1px solid #ccdacf;background:#fffef7;color:#123e47;padding:6px 8px;border-radius:11px;min-height:50px;margin:5px 0;font-size:13px;line-height:1.48}
+#content .refOrder svg{width:13px;flex-shrink:0}
+#content .refOrder canvas.sketch,#content .refShip canvas.sketch{object-fit:contain;width:53px;height:44px;flex-shrink:0}
+#content .refOrder.ready,#content .refShip.flying{background:#e0f1da;border-color:#4daca0}
+.refOrder>span:nth-child(2),.refShip span{flex:1}
+.refOrder .mooring{width:56px;text-align:right;font-size:12px}
+.refOrder .meter{margin-top:4px}
+#content .refShip:disabled{opacity:1}
+#content .refShip:not(.flying):disabled canvas{opacity:.66;filter:grayscale(.7)}
+#content .refShip:not(.flying):disabled{background:#eeede4;color:#476162}
+#content .refShip canvas.sketch{width:78px;height:56px}
+@media(max-width:455px){
+ #tools:has(.reefTab) .wayTabs button{padding-inline:7px}
+ #content .refKit canvas.sketch{height:43px}
+ .refHead,.refRow,.refCommit,.refMoves{margin:7px 0}
+ .refPin span{font-size:11px}
+ #content .refOrder{font-size:12px;padding:5px;gap:5px}
+ .refOrder small,.refKits small,.refShip small{font-size:11px}
+ #content .refOrder canvas.sketch{width:45px;height:36px}
+ .refInfo,.refPlan{padding:6px 8px;font-size:12px}
+}
+@media(max-width:365px){
+ #tools:has(.reefTab) .wayTabs button{padding-inline:4px;font-size:11px}
+ #tools:has(.reefTab)>button{padding-inline:6px}
+ #content .refKit{font-size:12px}
+ #content .refKit canvas.sketch{height:33px}
+ #content .refOrder{gap:4px;font-size:11.5px}
+ .refOrder .mooring{font-size:11px;width:43px}
+ #content .refOrder canvas.sketch{width:35px;height:35px}
+ #content .refOrder small{font-size:10.5px}
+ .refPin span{font-size:10px}
+ .refHead b{font-size:13px}
+ #content .refRow button{font-size:12px}
+ #content .refShip canvas.sketch{width:51px}
+}
+@media(max-height:655px){
+ #dlg[data-scene=reef] #content{padding:8px}
+ .refHead,.refRow,.refCommit,.refMoves{margin:5px 0}
+ .refInfo,.refPlan{font-size:12px;line-height:1.4}
+}
+.refSeals{display:flex;gap:3px;margin-top:4px}
+.refSeals i{font-size:11px;font-style:normal;text-align:center;line-height:19px;width:19px;border-radius:50%;background:#d8ddd3;color:#56645d}
+.refSeals i.stamp{background:#176c68;color:#fff}
+.refSeals i.gold,.refDuo{background:#ffe3a0;color:#664006}
+.refDuo{padding:5px 8px;border-radius:7px;font-size:12px;font-weight:bold}
+@media(max-width:365px){.refSeals i{width:17px;line-height:17px}.refSeals{gap:2px}}
+.wayTabs .reefTab.arrivals{box-shadow:inset 0 -3px 0 #ffd774;color:#fff3c4}
