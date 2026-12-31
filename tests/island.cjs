@@ -90,7 +90,7 @@ const { chromium } = require("playwright"),
         else await p.mouse.click(X, Y);
         await pause(280);
       };
-      const location = process.argv[2] || "http://127.0.0.1:8827/";
+      const location = process.argv[2] || "http://127.0.0.1:8827/harbor";
       await p.goto(location);
       await p.waitForFunction(() => window.miraLoaded);
       const old = M.example(1);

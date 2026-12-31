@@ -595,6 +595,195 @@ function reefAction(f,id){
 }
 function callsIndex(k){return k===0||k===1}
 
+// logbook
+// A boot preview must never create a save or silently pick a scenario.
+let resetBackup=null,playing=false,bookTab='manual',pendingBook=null,bookList=[];
+function releaseBooks(){bookList=[];pendingBook=null}
+const bookIcon=()=>'<svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.8" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><path d="M4 3h12l5 5v12a1 1 0 0 1-1 1H4a1 1 0 0 1-1-1V4a1 1 0 0 1 1-1ZM7 3v6h9V3M7 21v-8h10v8M13 5v2"/></svg>';
+const validSlot=n=>Number.isInteger(n)&&n>=0&&n<5;
+const hasRun=()=>playing&&!showcase&&!practice;
+const sailMark='<svg viewBox="0 0 56 56" fill="none" aria-hidden="true"><circle cx="28" cy="28" r="26" stroke="currentColor" stroke-width="1.8"/><path d="M26 9V32H11ZM30 15V32H45Z" fill="currentColor"/><path d="M11 36Q16 40 22 37T33 37T45 36M17 43Q20 45 26 42T39 43" stroke="currentColor" stroke-width="2.5" stroke-linecap="round"/></svg>';
+function journeySummary(state){
+ const x=inspect(state);
+ return month(state.t)+'　'+fmt(x.city.population)+'人　'+fmt(state.cash)+'万'
+}
+function journeys(){
+ return playTitles.map((title,i)=>{
+  const raw=get(i),state=raw===null?null:readTown(raw);
+  // 0.6.1 opened and saved the untouched railway before a player made a choice.
+  const untouched=i===1&&state?.t===24&&!get('seen:1')&&raw===JSON.stringify(startTown());
+  return {i,title,raw,state,bad:raw!==null&&!state,resume:!!state&&!untouched}
+ })
+}
+function recentIsland(rows){
+ const last=get('slot'),picked=last===null?null:rows[Number(last)];
+ if(picked?.resume)return picked;
+ return rows.filter(r=>r.resume).sort((a,b)=>b.state.t-a.state.t)[0]
+}
+function welcome(){
+ const rows=journeys(),recent=recentIsland(rows),first=recent||rows[0];
+ const option=(id,k,title,sub)=>btn(id,sketch(k,'',232)+'<span><b>'+title+'</b><small>'+sub+'</small></span>'+ic('go'),'modeTile',!!(id.startsWith('switch:')&&rows[Number(id.slice(7))].bad));
+ const paths=[
+  first.i!==0?option('switch:0',art.park,rows[0].resume?'無人島の続き':'無人島から',rows[0].bad?'保存データを保護中':rows[0].resume?month(rows[0].state.t):'港から自由に造る'):'',
+  option('ports',art.rail,'港町から','鉄道・交易・議会'),
+  first.i!==4?option('switch:4',art.tower,rows[4].resume?'白浜の街の続き':'白浜の街から',rows[4].bad?'保存データを保護中':rows[4].resume?month(rows[4].state.t):'発展した街で遊ぶ'):''
+ ];
+ const lead=recent?'つづきから　'+recent.title:'無人島から始める';
+ let html='<div class="opening"><div class="islandView"><div class="islandTitle">'+sailMark+'<div><div>PORT MIRA</div><h1>澪の共和国</h1></div></div>'+
+ '<div class="chapter">群島編<span>v0.7.0</span></div><span class="flock" aria-hidden="true"><i></i><i></i><i></i></span></div>';
+ html+='<div class="voyageMenu"><div class="modeHead"><b>'+(recent?'前回の島':'スタート')+'</b><small>'+(!persistent?'この端末では保存できません':bookIcon()+' 自動セーブ')+'</small></div>'+
+ btn('switch:'+first.i,ic(recent?'play':'map')+'<span><b>'+lead+'</b><small>'+(recent?journeySummary(recent.state):first.bad?'保存データを保護中':'海岸に港を建てて、自分だけの島へ')+'</small></span>'+ic('go'),'setSail',first.bad)+
+ '<div class="modeCards">'+paths.join('')+'</div>'+
+ '<div class="menuLinks">'+btn('books',bookIcon()+'セーブ・ロード','logOpen')+btn('trials',cupIcon()+'お試し・練習','tryOpen')+'</div>'+
+ (location.protocol==='file:'?'':'<div class="retro"><a class="toPort" href="/harbor">旧版の島を開く'+ic('go')+'</a><a href="/classic/">独立までの半年'+ic('go')+'</a></div>')+
+ (rows.some(r=>r.bad)?note('開けない自動セーブは変更せず保護しています。',true):'')+'</div></div>';
+ modal('choose','澪の共和国　群島編',html)
+}
+function startingPorts(){
+ const rows=journeys();
+ const choices=[1,2,3].map(i=>{
+  const r=rows[i],label=r.bad?'記録を保護中':r.resume?'続きから　'+month(r.state.t):learnTitles[i];
+  return btn('switch:'+i,'<span class="startCover" aria-hidden="true"></span><div class="introText"><small>0'+i+'　'+english[i]+'</small><h2>'+playTitles[i]+'</h2><div>'+captions[i]+'</div><b>'+label+ic('go')+'</b></div>','postcard',r.bad)
+ }).join('');
+ modal('ports','港町から',para('3年目の港町から始めます。どのコースでも鉄道・交易・議会を遊べます。')+'<div class="covers">'+choices+'</div>'+stepBack('choose','モード選択へ'));
+ content.querySelectorAll('.startCover').forEach((e,i)=>e.replaceWith(covers[i+1]))
+}
+function trialMenu(){
+ modal('trials','お試し・練習',note('練習中は自分の島のセーブは変わりません。')+
+ btn('sample',ic('eye')+'発展した街を見る','go block')+
+ btn('cupSample',cupIcon()+'群島杯を試す','key block')+
+ btn('practice:0',shieldIcon()+'危機ガイドを試す','soft block')+
+ liteButton()+stepBack('choose','モード選択へ'))
+}
+function exitSheet(){
+ if(!playing&&!showcase&&!practice){
+  if(view!=='choose')choose();
+  return
+ }
+ closeModal()
+}
+function bookDate(stamp){
+ const d=new Date(stamp),pad=n=>String(n).padStart(2,'0');
+ return (d.getMonth()+1)+'/'+d.getDate()+' '+pad(d.getHours())+':'+pad(d.getMinutes())
+}
+const makeBook=(i,state)=>({format:'port-mira/tideways',v:1,i,date:Date.now(),state});
+function openBook(raw){
+ if(!raw)return null;
+ try{
+  const record=JSON.parse(raw);
+  if(record.format!=='port-mira/tideways'||record.v!==1||!validSlot(record.i)||!Number.isSafeInteger(record.date)||!Number.isFinite(new Date(record.date).getTime()))return null;
+  const state=readTown(JSON.stringify(record.state));
+  return state?{...record,state}:null
+ }catch{return null}
+}
+const bookError='保存に失敗しました。ほかのタブでの更新や空き容量を確認してください。';
+function bookInfo(rec){
+ return '<b>'+playTitles[rec.i]+'　'+month(rec.state.t)+'</b><small>'+fmt(inspect(rec.state).city.population)+'人 ・ 資金 '+fmt(rec.state.cash)+'万</small>'
+}
+function books(tab='manual',message='',problem=false){
+ if(showcase){journal();return}
+ if(practice){showAdvice();return}
+ releaseBooks();bookTab=tab;
+ const active=hasRun(),blocked=!persistent||protectedSlots.has(slot);
+ const tabs=[['manual','手動セーブ'],['auto','自動セーブ']];
+ const nav='<div class="bookTabs">'+tabs.map(([n,t])=>btn('bookTab:'+n,t,n===tab?'current':'')).join('')+'</div>';
+ let html=(message?'<div role="status">'+note(message,problem)+'</div>':'')+nav;
+ if(!persistent)html+=note('このブラウザには保存できません。閉じると今回の変更を失います。',true);
+ if(active&&protectedSlots.has(slot))html+=note('別の画面の記録を保護中です。再読み込みして最新の記録を開いてください。',true);
+ if(tab==='manual'){
+  if(active)html+='<div class="bookNow">'+bookIcon()+'<span><b>'+playTitles[slot]+'　'+month(s.t)+'</b><small>'+(blocked?'自動セーブ停止中':'自動セーブ済み ・ このブラウザに保存')+'</small></span></div>';
+  let any=false;
+  for(let j=0;j<3;j++){
+   const k='book:'+j,raw=get(k),rec=openBook(raw);
+   bookList.push({k,raw,rec});if(rec)any=true;
+   const text=rec?bookInfo(rec)+'<small>'+bookDate(rec.date)+' 保存</small>':raw===null?'<b>空きスロット</b>':'<b>読み込めない記録を保護中</b>';
+   html+='<div class="logSlot"><em>0'+(j+1)+'</em><span>'+text+'</span><div>'+
+    (active?btn('writeBook:'+j,rec?'上書き':'セーブ',rec?'hollow':'go',blocked||(raw!==null&&!rec)):'')+
+    (rec?btn('readBook:'+j,'ロード','key',!persistent):'')+'</div></div>'
+  }
+  if(!active&&!any)html+=para('島を始めると、「セーブ」から好きな時点を残せます。')+btn('bookTab:auto','島ごとの続きへ','soft block')
+ }else{
+  const rows=journeys();
+  for(const r of rows.filter(a=>a.resume||a.bad)){
+   const info=r.bad?'読み込めない記録を保護中':journeySummary(r.state);
+   html+='<div class="logSlot"><span><b>'+r.title+'</b><small>'+info+'</small></span>'+btn('switch:'+r.i,active&&slot===r.i?'プレイ中':'続きから','go',r.bad||active&&slot===r.i)+'</div>';
+   const k='prev:'+r.i,raw=get(k),rec=openBook(raw);
+   if(rec){const n=bookList.push({k,raw,rec})-1;html+='<div class="logSlot prior"><span><b>ロード・再出発の直前</b><small>'+journeySummary(rec.state)+'</small></span>'+btn('readBook:'+n,'戻す','hollow',r.bad||!persistent)+'</div>'}
+  }
+  if(!rows.some(r=>r.resume||r.bad))html+=note('島を選ぶと、このブラウザに自動で保存されます。好きな時点を残すには、プレイ中に「セーブ」を押してください。');
+  if(active)html+=btn('slots','島の設定・やり直し','soft block')
+ }
+ html+=btn('choose','モード選択へ','hollow block');
+ modal('books','セーブ・ロード',html);
+}
+
+function manualBook(index,confirmed=false){
+ const item=bookList[index];
+ if(!hasRun()||!item||item.k!=='book:'+index||!persistent||protectedSlots.has(slot)||item.raw!==null&&!item.rec)return;
+ if(!confirmed&&item.rec){
+  pendingBook={mode:'save',index};
+  modal('bookCheck','セーブ '+(index+1)+' に上書き',note(bookInfo(item.rec))+
+   para('この記録を今の「'+playTitles[slot]+'」の状態に入れ替えます。')+
+   '<div class="refCommit">'+btn('bookBack','戻る','soft')+btn('confirmBook','上書きする','key')+'</div>');
+  return
+ }
+ if(get(slot)!==loadedRaw||!bookWrite(item.k,item.raw,JSON.stringify(makeBook(slot,s))))return books('manual',bookError,true);
+ books('manual','セーブ '+(index+1)+' に保存しました')
+}
+function confirmRestore(rec,source){
+ if(!rec||!persistent||showcase||practice)return;
+ const n=rec.i,prev=get(n),previous=prev===null?null:readTown(prev);
+ if((prev!==null&&!previous)||(playing&&slot===n&&prev!==loadedRaw))return books(bookTab,'この島の自動セーブを保護中です。画面を開き直してください。',true);
+ const backup=get('prev:'+n);
+ if(backup!==null&&!openBook(backup))return books(bookTab,'直前のバックアップを読み取れないため、変更しませんでした。',true);
+ pendingBook={mode:'load',rec,prev,backup,source};
+ modal('bookCheck','この記録から再開しますか？',
+  (previous?sub('現在の自動セーブ')+note(bookInfo({i:n,state:previous})):'')+
+  sub('ロードする記録')+note(bookInfo(rec))+
+  para(previous?'この島の自動セーブを入れ替えます。直前の状態は「自動セーブ」に1件残ります。':'ほかの島と手動セーブはそのまま残ります。')+
+  '<div class="refCommit">'+btn('bookBack','戻る','soft')+btn('confirmBook','ロードする','key')+'</div>')
+}
+function restoreTown(n,state,prev,backup){
+ // Never write over a more recent tab or over unreadable data.
+ const prior=prev===null?null:readTown(prev),target='prev:'+n;
+ if(!persistent||get(n)!==prev||get(target)!==backup||prev!==null&&!prior||
+    playing&&slot===n&&prev!==loadedRaw||backup!==null&&!openBook(backup))return false;
+ const raw=JSON.stringify(state);if(!readTown(raw))return false;
+ if(prev!==raw){
+  const copy=prior?JSON.stringify(makeBook(n,prior)):null;
+  if(prior&&!bookWrite(target,backup,copy))return false;
+  if(!bookWrite(n,prev,raw)){
+   if(prior&&backup!==null)bookWrite(target,copy,backup);
+   return false
+  }
+ }
+ pendingBook=null;delete favourites[n];switchTo(n);return true
+}
+function acceptBook(){
+ const p=pendingBook;
+ if(!p||view!=='bookCheck')return;
+ if(p.mode==='save'){manualBook(p.index,true);return}
+ if(p.mode!=='load'||p.source&&get(p.source.k)!==p.source.raw||!restoreTown(p.rec.i,p.rec.state,p.prev,p.backup)){
+  books(bookTab,bookError,true);return
+ }
+ say(playTitles[p.rec.i]+'　'+month(s.t)+'から再開しました')
+}
+function bookAction(f,id){
+ const i=Number(id);
+ switch(f){
+ case 'ports':startingPorts();break;
+ case 'trials':trialMenu();break;
+ case 'books':books(hasRun()?'manual':'auto');break;
+ case 'bookTab':books(id);break;
+ case 'bookBack':books(bookTab);break;
+ case 'writeBook':if(view==='books')manualBook(i);break;
+ case 'readBook':if(view==='books'&&bookList[i])confirmRestore(bookList[i].rec,bookList[i]);break;
+ case 'confirmBook':acceptBook();break;
+ default:return false
+ }
+ return true
+}
+
 // ui
 const $=id=>document.getElementById(id),dlg=$('dlg'),content=$('content'),key='mira:tideways:1:',slotTitles=playTitles;
 const symbols={plus:'M12 4v16M4 12h16',minus:'M4 12h16',fit:'M3 9V3h6m6 0h6v6m0 6v6h-6m-6 0H3v-6',undo:'M9 4L3 10l6 6M4 10h11a6 6 0 010 12h-3',play:'M6 4l13 8L6 20Z',pause:'M8 5v14m8-14v14',go:'M4 12h16m-7-7 7 7-7 7',book:'M12 6Q6 3 2 5v15q4-2 10 1 6-3 10-1V5q-4-2-10 1v15',trade:'M3 13l9 3 9-3-3 6H6zM6 13V8h12v5M9 8V4h6v4M2 22h20',lab:'M8 2h8m-6 0v8L4 19q-1 3 2 3h12q3 0 2-3l-6-9V2M7 15h10',eye:'M2 12Q12 -4 22 12Q12 28 2 12ZM15 12a3 3 0 11-6 0 3 3 0 116 0',policy:'M2 8l10-6 10 6zM3 21h18M5 18h14M6 10v6m6-6v6m6-6v6',help:'M21 12a9 9 0 11-18 0 9 9 0 1118 0ZM9 9a3 3 0 116 0c0 3-3 2-3 5m0 3v.1',money:'M3 6L17 2v4M3 6h18v14H3zM21 10h-6v6h6',eco:'M4 17C0 9 9 6 20 3c0 10-1 18-12 16M3 22l12-12',up:'M3 17l7-8 4 5 7-10m-6 0h6v6',flag:'M5 22V3m0 1c5-4 9 4 15 0v11c-6 4-10-4-15 0',map:'M3 4l6 2 6-2 6 2v14l-6-2-6 2-6-2ZM9 6v14m6-16v14',more:'M4 6h16M4 12h16M4 18h16'};
@@ -606,27 +795,36 @@ Object.defineProperties(art,{rail:{get(){return postcards[1]}},parliament:{get()
 // Copy local illustrations without data URLs, external downloads or inline script.
 const sceneTiles=new Map();
 let sketchID=0;
-function sketch(source,alt=''){
- const id=++sketchID;
+function sketch(source,alt='',limit=source.width){
+ const id=++sketchID,width=Math.min(source.width,limit),height=Math.max(1,Math.round(width*source.height/source.width));
  sceneTiles.set(id,source);
- return '<canvas class="sketch" width="'+source.width+'" height="'+source.height+'" data-art="'+id+'" '+(alt?'role="img" aria-label="'+alt+'"':'aria-hidden="true"')+'></canvas>'
+ return '<canvas class="sketch" width="'+width+'" height="'+height+'" data-art="'+id+'" '+(alt?'role="img" aria-label="'+alt+'"':'aria-hidden="true"')+'></canvas>'
 }
 function showArt(node){
  for(let target of node.querySelectorAll('canvas[data-art]')){
   let id=+target.dataset.art,source=sceneTiles.get(id);
   if(!source)continue;
-  target.getContext('2d').drawImage(source,0,0);target.removeAttribute('data-art');sceneTiles.delete(id)
+  target.getContext('2d').drawImage(source,0,0,target.width,target.height);target.removeAttribute('data-art');sceneTiles.delete(id)
  }
 }
 const pic=k=>sketch(art[k]),tools=['see','port','road','home','wind','boat','can','mine','kiln','inn','park','lab','pier','tower'];
 let persistent=true,local={},slot=0,undo=[],s,m,tool='port',motion=!matchMedia('(prefers-reduced-motion: reduce)').matches,view='',sel=-1,timer=0,pace=0,sayId,over=false;
 const protectedSlots=new Set();
 let loadedRaw=null;
+// All autosaves and bookmarks share a single browser-local namespace.
 function get(k){if(!persistent&&Object.hasOwn(local,k))return local[k];try{return localStorage.getItem(key+k)}catch{persistent=false;return local[k]||null}}
 function set(k,v){local[k]=v;try{localStorage.setItem(key+k,v)}catch{persistent=false}}
+function bookWrite(k,expected,contents){
+ if(!persistent)return false;
+ try{
+  if(localStorage.getItem(key+k)!==expected)return false;
+  localStorage.setItem(key+k,contents);
+  if(localStorage.getItem(key+k)!==contents)return false;
+  local[k]=contents;return true
+ }catch{return false}
+}
 function freshIsland(n){return n===4?createHarbour():n?startTown():base()}
-function load(n,v=get(n)){
- protectedSlots.delete(n);
+function readTown(v){
  if(v!==null){
   try{
    let a=JSON.parse(v);
@@ -636,19 +834,23 @@ function load(n,v=get(n)){
    if(a.reef!=null&&!validReef(a.reef))throw Error();
    if(a.cup&&(!Array.isArray(a.cup.history)||!Array.isArray(a.cup.best)||!Array.isArray(a.cup.wins)))throw Error();
    const info=inspect(a);if(a.cup?.race)cupForecast(a,info);return a
-  }catch{protectedSlots.add(n)}
+  }catch{}
  }
- return freshIsland(n)
+ return null
+}
+function load(n,v=get(n)){
+ const data=readTown(v);
+ if(v!==null&&!data)protectedSlots.add(n);else if(n!==slot||v===loadedRaw)protectedSlots.delete(n);
+ return data||freshIsland(n)
 }
 function save(){
- if(practice||showcase||protectedSlots.has(slot))return;
+ if(!playing||practice||showcase||protectedSlots.has(slot))return;
  if(get(slot)!==loadedRaw){
   protectedSlots.add(slot);speed(0);
   say('他の画面で更新されました。保存を止めました。開き直してください');return
  }
  const before=persistent,raw=JSON.stringify(s);
  if(loadedRaw!==raw){set(slot,raw);loadedRaw=raw}
- if(get('slot')!==String(slot))set('slot',String(slot));
  if(before&&!persistent)say('保存できませんでした。閉じると今回の変更が失われます')
 }
 function say(str){let e=$('toast');e.hidden=false;e.textContent=str;clearTimeout(sayId);sayId=setTimeout(()=>e.hidden=true,2700)}
@@ -656,23 +858,33 @@ function modal(name,title,html,keep=false){
  hideAdvice();
  const old=keep&&name===view,scroll=old?content.scrollTop:0;
  const selected=old&&content.contains(document.activeElement)?document.activeElement.dataset.do:null;
+ if(name!=='books'&&name!=='bookCheck')releaseBooks();
  view=name;boardSkin(name);
  $('dtitle').textContent=title;content.innerHTML=html;showArt(content);
- dlg.classList.toggle('lobby',name==='choose');if(!dlg.open)dlg.showModal();content.scrollTop=scroll;
+ dlg.classList.toggle('boot',!playing);dlg.classList.toggle('lobby',name==='choose');if(!dlg.open)dlg.showModal();content.scrollTop=scroll;
+ if(!old&&name==='choose'){content.tabIndex=-1;content.focus({preventScroll:true})}
  if(selected)Array.from(content.querySelectorAll('button')).find(b=>b.dataset.do===selected)?.focus({preventScroll:true})
 }
-function closeModal(){view='';if(dlg.open)dlg.close();lastPaint=0}
+function closeModal(){releaseBooks();view='';if(dlg.open)dlg.close();lastPaint=0}
 function stash(){undo.push(structuredClone(s));if(undo.length>48)undo.shift()}
-function switchTo(n,reset=false){
- if(reset&&get(n)!==loadedRaw){say('他の画面で更新されています。開き直してください');return}
+function switchTo(n,reset=false,preview=false){
+ if(!validSlot(n))return;
+ if(reset){
+  if(n!==slot||!hasRun()||protectedSlots.has(n)||get(n)!==loadedRaw||!restoreTown(n,freshIsland(n),loadedRaw,resetBackup))books('auto',bookError,true);
+  return
+ }
  if(showcase)endSample();if(wideView)wide(false);
- clearMarker();if(reset)delete favourites[n];
+ clearMarker();
  if(practice)leavePractice();hideAdvice();resetWatch();$('toast').hidden=true;
- closeModal();speed(0);if(s&&n!==slot)save();cancelPlan();slot=n;panel=n>=1&&n<=3?n:1;night=false;loadedRaw=get(slot);
- if(reset)protectedSlots.delete(n);
- s=reset?freshIsland(n):load(n,loadedRaw);
- tool=s.b&&Object.values(s.b).includes('port')?'see':'port';hover=-1;fx=[];undo=[];cam.z=1;cam.x=cam.y=0;rescale();refresh();$('tray').scrollLeft=0;
- if(protectedSlots.has(slot))say('この枠は記録を保護中です。変更は保存されません')
+ closeModal();speed(0);if(s&&n!==slot)save();cancelPlan();slot=n;panel=n>=1&&n<=3?n:1;night=false;loadedRaw=preview?null:get(slot);
+ playing=!preview;
+ s=load(n,loadedRaw);
+ tool=s.b&&Object.values(s.b).includes('port')?'see':'port';hover=-1;fx=[];undo=[];cam.z=1;cam.x=cam.y=0;rescale();refresh();$('tray').scrollLeft=$('tray').scrollTop=0;
+ if(hasRun()&&!protectedSlots.has(slot)){
+  if(slot===1&&!get('seen:1'))set('seen:1','1');
+  if(get('slot')!==String(slot))set('slot',String(slot))
+ }
+ if(playing&&protectedSlots.has(slot))say('この枠は記録を保護中です。変更は保存されません')
 }
 function speed(next){
  clearInterval(timer);pace=next;if(pace&&planLine){cancelPlan();side()}if(pace)timer=setInterval(()=>{if(!document.hidden&&!dlg.open&&!drag)advance()},pace===1?2450:760);
@@ -729,7 +941,7 @@ function hint(){
  if(m.capacity===0&&total(m.made)>m.sum)return ['船便は満枠','優先順を変えるか、増港・桟橋で枠を増やせます。'];
  return ['島だより',s.last?'前月の資金増減 '+sign(s.last.delta)+'万円。記録で確認できます。':'船便の内訳は「取引」で調整できます。']
 }
-const narrowMap=matchMedia('(max-width:960px)');
+const narrowMap=matchMedia('(max-width:960px), (max-height:540px)');
 narrowMap.addEventListener('change',()=>{if(m)side()});
 function side(){
  updateBar('helpBtn',ic('help'));
@@ -750,7 +962,7 @@ function side(){
   $('detail').innerHTML=board;showArt($('detail'));
  }else if($('detail').childElementCount)$('detail').replaceChildren();
  updateBar('bar',btn('trade','優先　' +namesPriority[s.focus+1]+' ▾')+btn('budget','働き手 '+m.hands+'/'+m.labor+'　電力 '+m.need+'/'+m.power,'',false,'財政・整備'));
- updateBar('actions',btn('growth',lightbulb()+'ヒント','getHint')+btn('trade',ic('trade')+'取引')+btn('policy',ic('policy')+'政策')+btn('lab',ic('lab')+'研究',labs.some((l,i)=>l[1]<=s.rp&&!s.tech.includes(i))?'dot':'')+btn('journal',ic('book')+'記録'));
+ updateBar('actions',btn('growth',lightbulb()+'ヒント','getHint')+btn('trade',ic('trade')+'取引')+btn('policy',ic('policy')+'政策')+btn('lab',ic('lab')+'研究',labs.some((l,i)=>l[1]<=s.rp&&!s.tech.includes(i))?'dot':'')+btn('journal',ic('book')+'記録')+btn('books',bookIcon()+(showcase?'見本':practice?'練習':'セーブ'),'saveTab',!!practice));
 }
 function dock(){
  let d=defs[tool],tray=$('tray');
@@ -784,7 +996,7 @@ document.addEventListener('click',e=>{
  let button=e.target.closest('button[data-do]');if(!button||button.disabled)return;
  let [f,id]=button.dataset.do.split(':'),i=Number(id);
  if(planLine&&!['buildLine','backPlan','zoomIn','zoomOut','fit','cancelPlan'].includes(f)){cancelPlan();side()}
- if(reefAction(f,id)||cupAction(f,id)||townAction(f,id)||growthAction(f,id)||handleAdvice(f,id))return;
+ if(bookAction(f,id)||reefAction(f,id)||cupAction(f,id)||townAction(f,id)||growthAction(f,id)||handleAdvice(f,id))return;
  switch(f){
  default:projectAction(f,i);break;
  case 'play':speed(pace?0:1);break;
@@ -814,11 +1026,11 @@ document.addEventListener('click',e=>{
  case 'offer':offerSheet(i);break;
  case 'slots':slots();break;
  case 'switch':switchTo(i);break;
- case 'lite':toggleLite();if(view==='help')instructions();else slots();break;
+ case 'lite':toggleLite();if(view==='help')instructions();else if(view==='trials')trialMenu();else slots();break;
  case 'motion':motion=!motion;lastPaint=0;slots();break;
- case 'reset':if(showcase)break;modal('confirm',playTitles[slot]+'を最初からやり直しますか？',para('群島編のこの枠だけを初期状態に戻します。ほかの枠には影響しません。')+'<div class="flex">'+btn('slots','戻る','soft')+btn('start:'+slot,'やり直す','key')+'</div>');break;
+ case 'reset':if(!hasRun())break;resetBackup=get('prev:'+slot);modal('confirm',playTitles[slot]+'を最初からやり直しますか？',para('この島だけを初期状態に戻します。直前の記録は「自動セーブ」に1件残ります。')+'<div class="flex">'+btn('slots','戻る','soft')+btn('start:'+slot,'やり直す','key')+'</div>');break;
  case 'start':switchTo(i,true);break;
- case 'close':closeModal();break;
+ case 'close':exitSheet();break;
  case 'priority':{
   const before=m.net;if(s.focus===i)break;
   stash();s.focus=i;refresh(false);
@@ -839,8 +1051,9 @@ document.addEventListener('click',e=>{
   stash();s.cash+=Math.floor(defs[k][1]*.4);loseLot(s,sel);delete s.b[sel];delete s.wear[sel];closeModal();refresh();break}
  }
 });
+dlg.addEventListener('cancel',e=>{e.preventDefault();exitSheet()});
 dlg.addEventListener('close',()=>{if(!dlg.open)view='';lastPaint=0});
-dlg.addEventListener('click',e=>{if(e.target!==dlg)return;let r=dlg.getBoundingClientRect();if(e.clientX<r.left||e.clientX>r.right||e.clientY<r.top||e.clientY>r.bottom)closeModal()});
+dlg.addEventListener('click',e=>{if(e.target!==dlg)return;let r=dlg.getBoundingClientRect();if(e.clientX<r.left||e.clientX>r.right||e.clientY<r.top||e.clientY>r.bottom)exitSheet()});
 function plot(i){
  if(planLine||wideView)return;
  if(!plots.includes(i)){say(rocks.includes(i)?'岩山の隣に採石場を建てられます':'島の上を選んでください');return}
@@ -920,5 +1133,5 @@ canvas.onkeydown=e=>{
 document.addEventListener('visibilitychange',()=>{if(document.hidden){stopHold();drag=null;pointers.clear();pinch=null;roadPreview=[];hover=-1;speed(0);lastPaint=0}});
 new ResizeObserver(resize).observe(frame);
 resize();
-const lastIsland=get('slot');
-switchTo(lastIsland==='4'&&get(4)!==null?4:/^[0-3]$/.test(lastIsland)?Number(lastIsland):1);requestAnimationFrame(paint);choose();
+switchTo(0,false,true);
+requestAnimationFrame(paint);choose();$('game').classList.remove('preStart');

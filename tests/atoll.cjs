@@ -40,7 +40,7 @@ const url = new URL("/tideways/",process.argv[2] || "http://127.0.0.1:8827/").hr
     assert.deepEqual(problems,[],width+" "+scene+" "+problems);
    };
    await page.goto(url);
-   await go("sample");await go("journal","#actions");await go("keepHarbour");
+   await go("trials");await go("sample");await go("journal","#actions");await go("keepHarbour");
    const original=await saved();
    await fits("map");await go("reef","#tools");
    await fits("empty");assert.equal(await page.locator(".refPin").count(),6);

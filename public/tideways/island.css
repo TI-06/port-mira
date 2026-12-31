@@ -983,3 +983,240 @@ svg.okMark{width:14px;height:14px}
 .inviteGoals small{font-size:11px;color:#32665f}
 .inviteGoals button:disabled,.inviteBoats button:disabled{opacity:.55}
 @media(max-width:365px){#content .inviteBoats button,#content .inviteGoals button{font-size:12px}.inviteGoals small{font-size:10px}}
+/* The front door uses the same island and save keys from either public URL. */
+#game.preStart{visibility:hidden}
+#game{min-height:0;height:100vh;height:100dvh;padding:env(safe-area-inset-top) env(safe-area-inset-right) 0 env(safe-area-inset-left)}
+#actions{grid-template-columns:repeat(6,minmax(0,1fr))}
+#actions button{font-size:12px;min-height:44px}
+#dlg,#dlg.lobby,#dlg.theatre{max-width:calc(100vw - max(10px,env(safe-area-inset-left)) - max(10px,env(safe-area-inset-right)));max-height:calc(100dvh - max(9px,env(safe-area-inset-top)) - max(9px,env(safe-area-inset-bottom)));inset:env(safe-area-inset-top) env(safe-area-inset-right) env(safe-area-inset-bottom) env(safe-area-inset-left)}
+#dlg.lobby{width:min(940px,94vw);color:#103543;background:#fbf7e9;box-shadow:0 18px 68px #04192ba6,0 0 0 1px #ffd071a8}
+#dlg.boot::backdrop{backdrop-filter:none;background:radial-gradient(ellipse at 30% 24%,#166873,#093546 62%,#062233)}
+#dlg.lobby #head{left:14px;top:14px;right:auto}
+#dlg.lobby #head .ctrl{color:#fffaf0;background:#0b3040ce;min-width:40px;min-height:40px;border:1px solid #fff7e580}
+#dlg.boot.lobby #head,#dlg.boot #dateChip{display:none}
+#dlg.lobby #content{padding:0;outline:none;background:linear-gradient(125deg,#fffef7,#faf6e9)}
+.opening{display:grid;grid-template-columns:1.1fr 1fr}
+.islandView{position:relative;isolation:isolate;overflow:hidden;color:white;background:#16657a;display:flex;flex-direction:column;justify-content:end;align-items:center;padding:0 0 clamp(24px,5vw,46px)}
+.islandView:before{content:"";position:absolute;inset:0;background:#196d84 url("../bay.webp") 47% 45%/cover no-repeat;z-index:-2}
+.islandView:after{content:"";position:absolute;inset:0;z-index:-1;background:linear-gradient(transparent 45%,#00243a52 61%,#052738e6 100%)}
+.islandTitle{display:flex;align-items:center;gap:13px;filter:drop-shadow(0 2px 4px #001e37bf)}
+.islandTitle>svg{width:clamp(44px,6vw,61px);height:auto;color:#ffdb8b}
+.islandTitle>div>div{color:#ffe7aa;font:700 12px/1.1 Georgia,serif;letter-spacing:.43em;margin-left:3px}
+.islandTitle h1{font-size:clamp(28px,3.45vw,40px);letter-spacing:.09em;line-height:1.45}
+.chapter{display:flex;align-items:center;gap:10px;letter-spacing:.19em;color:#fff9df;font-weight:700;margin-top:8px;font-size:13px}
+.chapter span{font:12px Georgia,serif;letter-spacing:.06em;color:#c5e0df}
+.chapter:before,.chapter:after{content:"";height:1px;width:48px;background:#ffe7ab90}
+.flock{position:absolute;right:18%;top:15%;width:78px;height:34px;filter:drop-shadow(0 1px 1px #02314355)}
+.flock i{position:absolute;width:22px;height:9px;transform:rotate(9deg)}
+.flock i:before,.flock i:after{content:"";position:absolute;right:48%;width:55%;height:100%;border-radius:50%;border-top:2px solid #fff9da;transform:rotate(21deg)}
+.flock i:after{left:48%;transform:rotate(-21deg)}
+.flock i:nth-child(2){right:0;bottom:0;transform:rotate(-13deg) scale(.8)}
+.flock i:nth-child(3){left:24px;bottom:8px;transform:scale(.58)}
+@media(prefers-reduced-motion:no-preference){#dlg:not(.still) .flock{animation:driftMira 9s ease-in-out alternate infinite}}
+@keyframes driftMira{to{transform:translate(-48px,-10px) rotate(-6deg)}}
+.voyageMenu{padding:clamp(20px,3.2vw,38px) clamp(18px,2.7vw,32px) 16px;min-width:0;align-self:center}
+.modeHead,.menuLinks,.retro,.bookTabs,.bookNow,.logSlot,.logSlot>div{display:flex;align-items:center;gap:8px}
+.modeHead{justify-content:space-between;padding:0 2px 11px;font-size:15px;letter-spacing:.06em}
+.modeHead small{font-weight:650;color:#206f64;letter-spacing:normal}
+.modeHead svg{height:15px;width:15px;vertical-align:-3px}
+.setSail,.modeTile{display:flex;width:100%;text-align:left;justify-content:space-between;gap:14px;padding:12px 16px;border-radius:13px}
+.setSail{min-height:82px;background:linear-gradient(150deg,#ffdb85,#ffbf58);box-shadow:inset 0 1px #fffadf,0 3px #b57227,0 5px 16px #ac7d3025;color:#17343b;border:1px solid #e8ad4d}
+.setSail>svg:first-child{width:32px;height:32px;stroke-width:1.7}
+.setSail>span,.modeTile>span,.logSlot>span{flex:1;min-width:0}
+.setSail b,.modeTile b,.bookNow b,.logSlot b{display:block;font-size:17px;line-height:1.45}
+.setSail b{font-size:18px}
+.setSail small,.modeTile small,.bookNow small,.logSlot small{font-size:12px;display:block;font-weight:500;line-height:1.55;margin-top:2px}
+.modeCards{display:grid;gap:9px;margin:17px 0}
+.modeTile{background:#fffef7;border:1px solid #dcd7bf;min-height:73px;padding:6px 15px 6px 7px;box-shadow:0 2px 0 #e2dcc76b}
+.modeTile small,.logSlot small{color:#4b6564}
+#content .modeTile canvas.sketch{width:25%;height:59px;border-radius:8px;background:linear-gradient(#b3e1e4,#e3efcd)}
+#content .modeTile[data-do=ports] canvas{object-fit:cover}
+.modeTile>svg{color:#63817b}
+.menuLinks button{flex:auto;min-height:48px;padding:8px 4px;font-size:14px;background:#e2ece3;color:#155951;white-space:nowrap;border:1px solid #c8d8cb}
+.menuLinks .logOpen{background:#125d60;color:#fff;border-color:#125d60}
+.retro{border-top:1px solid #d8d7c7;margin-top:17px;justify-content:space-around;padding-top:4px}
+.retro a{display:inline-flex;align-items:center;gap:3px;text-decoration:none;min-height:41px;font-size:12px;color:#426461;font-weight:650}
+.retro svg{width:13px;height:13px}
+.retro a:hover{text-decoration:underline}
+#dlg[data-scene=ports]{width:min(930px,95vw)}
+#content .covers{margin:12px 0}
+#content .postcard{gap:0}
+#frame{container-type:inline-size}
+#dlg[data-scene=trials] #content{display:grid;gap:9px}
+#dlg[data-scene=books] .block{margin-top:12px}
+.bookTabs{padding:4px;background:#e8ebdf;border-radius:12px;gap:4px;margin-bottom:12px}
+.bookTabs button{flex:1;min-height:42px;white-space:nowrap}
+.bookTabs .current{background:#125d60;color:#fff}
+.bookNow{background:#e4efde;color:#135250;padding:10px 12px;border-radius:10px;gap:11px;margin-bottom:5px}
+.bookNow svg{width:25px;height:25px}
+.logSlot{padding:13px 0;border-bottom:1px solid #dbd6bf}
+.logSlot em{font:italic bold 17px Georgia,serif;color:#956526;min-width:23px}
+.logSlot b,.bookNow b{font-size:14px}
+.logSlot button{min-height:44px;white-space:nowrap;padding:9px 12px}
+.logSlot.prior{padding:8px 9px;background:#f7edd6}
+#content .refMap .refPin:active{transform:translate(-50%,-50%) scale(.97)}
+@media(max-width:760px) and (min-height:541px){
+ #dlg.lobby{width:min(490px,95vw);border-radius:16px}
+ .opening{display:block}
+ .islandView{height:clamp(144px,29dvh,260px);padding:0 0 15px}
+ .islandView:before{background-position:50% 33%}
+ .islandView:after{background:linear-gradient(transparent 27%,#00263a1c 40%,#002437e8 100%)}
+ .islandTitle h1{font-size:30px}
+ .chapter{margin-top:0;font-size:11px}
+ .voyageMenu{padding:15px 16px 6px}
+ .modeHead{padding-bottom:8px;font-size:14px}
+ .setSail{min-height:74px;padding:11px 14px;gap:10px}
+ .modeTile{min-height:66px;gap:11px}
+ #content .modeTile canvas.sketch{height:51px}
+ .modeCards{margin:14px 0;gap:8px}
+ .retro{margin-top:13px}
+}
+@media(max-height:720px),(max-width:365px){
+ .voyageMenu{padding:10px 12px 3px}
+ .modeHead{font-size:13px;padding-bottom:6px}
+ .setSail,.modeTile{min-height:56px;gap:8px;padding:5px 9px}
+ .setSail>svg:first-child{width:24px;height:24px}
+ .modeTile b,.setSail b{font-size:15px}
+ .modeCards{gap:6px;margin:11px 0 8px}
+ #content .modeTile canvas.sketch{height:42px}
+ .menuLinks button{min-height:42px;font-size:12px;gap:4px}
+ .menuLinks svg{width:16px}
+ .retro{margin-top:7px;padding-top:0}
+ .retro a{min-height:36px;font-size:11px}
+ .islandView{padding-bottom:9px}
+ .islandTitle h1{font-size:25px}
+ .islandTitle>svg{width:37px}
+ .islandTitle>div>div{font-size:10px}
+}
+@media(max-width:430px){
+ #actions button{font-size:11px;gap:3px}
+ .logSlot{flex-wrap:wrap;gap:6px}
+ .logSlot>div:has(button+button){width:100%;padding-left:28px}
+ .logSlot>div:has(button+button) button{flex:1}
+ .logSlot button{padding-inline:9px}
+ #dlg[data-scene=bookCheck] #head h2{font-size:15px}
+ #dlg[data-scene=bookCheck] #dateChip{display:none}
+}
+@media(max-width:350px){
+ .menuLinks{gap:5px}
+ .menuLinks button{font-size:11.5px}
+ .setSail small,.modeTile small{font-size:11px}
+ .logSlot b,.bookNow b,.bookTabs button{font-size:13px}
+ .logSlot small,.bookNow small{font-size:11px}
+}
+@media(max-height:540px) and (min-width:466px){
+ #dlg.lobby{width:min(790px,96vw)}
+ .opening{grid-template-columns:minmax(0,1fr) minmax(min(298px,60%),1.33fr)}
+ .islandView{padding-bottom:26px}
+ .islandTitle{gap:6px}
+ .islandTitle h1{font-size:clamp(18px,3vw,26px)}
+ .voyageMenu{padding:8px 12px 2px}
+ .modeHead{padding-bottom:5px}
+ .setSail,.modeTile{min-height:50px;padding:4px 9px}
+ .modeCards{gap:5px;margin:9px 0 6px}
+ #content .modeTile canvas.sketch{height:39px}
+ .menuLinks button,.retro a{min-height:37px}
+ .retro{margin-top:6px}
+ #game{grid-template-rows:auto minmax(0,1fr)}
+ header{display:flex;gap:10px;padding:3px 8px}
+ .brand{display:none}
+ #stats{margin:0;gap:3px;border:0;justify-content:space-between}
+ #stats .stat{gap:0;padding:2px 0}
+ #stats .stat svg{display:none}
+ #stats .stat small{font-size:10px}
+ #stats .stat b{font-size:12px}
+ #clock{font-size:12px;margin-left:0;gap:4px}
+ #clock time{font-size:12px;margin:0}
+ #clock time small{font-size:10px}
+ #clock button{padding:6px;min-height:37px;min-width:34px;font-size:12px}
+ #main{grid-template-columns:minmax(0,1fr) clamp(177px,26vw,242px);grid-template-rows:minmax(0,1fr) auto}
+ #frame{grid-area:1/1/3/2;min-width:0}
+ #dock{grid-area:1/2/2/3;display:flex;flex-direction:column;overflow:hidden;min-height:0;padding:3px 5px}
+ #deck{min-height:32px;gap:3px;padding:0 0 3px;font-size:11px}
+ #deck span{display:none}
+ #deck button{padding:5px;font-size:11px}
+ #deck button svg{width:13px}
+ #tray{display:grid;grid-template-columns:repeat(3,minmax(0,1fr));overflow:auto;gap:4px;min-height:0;touch-action:pan-y;overscroll-behavior:contain}
+ .build{min-height:61px;padding:2px 0;gap:0}
+ .build canvas.sketch{width:40px;height:28px}
+ .build span,.build small{font-size:11px;line-height:1.3}
+ .build svg{margin:4px 0}
+ #aside{grid-area:2/2/3/3;display:block;min-width:0}
+ #detail{display:none}
+ #bar{display:flex;justify-content:center;gap:0;padding:0;min-height:28px}
+ #bar button{font-size:11px;padding:5px 0;white-space:nowrap}
+ #bar button:first-child{display:none}
+ #actions{grid-template-columns:repeat(3,minmax(0,1fr));gap:3px;padding:3px 4px max(3px,env(safe-area-inset-bottom))}
+ #actions button{flex-direction:column;gap:1px;padding:4px 0;min-height:40px;font-size:11px}
+ #actions svg{width:16px;height:16px}
+ #tools{top:6px;left:6px;gap:3px}
+ #tools button,#helpBtn,#adviceBtn{padding:5px;font-size:12px;min-height:33px}
+ #tools .wayTabs button{min-height:27px}
+ #helpBtn{top:6px;right:6px}
+ #adviceBtn{top:6px;right:43px;width:33px}
+ #adviceBtn span{display:none}
+ #adviceBtn b{position:absolute;top:-5px;right:-5px}
+ #townTab,#cupTab,#lanterns{top:45px;padding:5px 8px;font-size:11px;min-height:30px}
+ #townTab{left:6px}
+ #cupTab,#lanterns{right:6px}
+ #frame:has(#lanterns:not([hidden])) #cupTab{right:68px}
+ #frame.cupsOn #townTab{max-width:calc(100% - 152px)}
+ #controls{gap:3px;right:6px;bottom:max(5px,env(safe-area-inset-bottom))}
+ #controls button{min-height:34px;min-width:34px;padding:5px}
+ #controls .viewMode span{display:none}
+ #guide,#guide[data-level],#townTab:not([hidden])~#guide[data-level]{max-width:calc(100% - 203px);bottom:max(5px,env(safe-area-inset-bottom));left:6px;font-size:11px;padding:5px 8px}
+ #main #advicePanel{position:absolute;top:3px;bottom:3px;right:5px;left:auto;width:min(380px,80%);height:auto;max-height:none;border-radius:12px}
+ #main:has(#advicePanel:not([hidden])) #aside{display:block}
+ #main:has(#advicePanel:not([hidden])){grid-template-columns:minmax(0,1fr) clamp(177px,26vw,242px)}
+ #dlg:not(.lobby) #head{padding-block:5px}
+ #dlg.theatre #content{padding-block:9px}
+}
+@media(max-height:540px) and (max-width:465px){
+ .opening{display:block}
+ .islandView{padding:10px;height:88px}
+ .chapter{display:none}
+ .brand{display:none}
+ header{grid-template-columns:1fr}
+ #clock{grid-column:1;justify-content:space-between;width:100%}
+ #bar,#deck span{display:none}
+ .build canvas.sketch{height:21px}
+ .build{min-height:50px}
+ #actions button{min-height:37px;padding:3px 0}
+}
+/* The available map width changes with rotation, the side tray and display cutouts. */
+@container (max-width:384px){
+ #tools:has(.reefTab) .wayTabs button{padding-inline:5px}
+ #tools:has(.reefTab)>button{padding-inline:6px}
+}
+@container (max-width:350px){
+ #tools:has(.reefTab){gap:3px}
+ #tools:has(.reefTab)>button svg{display:none}
+ #tools:has(.reefTab) .wayTabs button{padding-inline:4px;font-size:11px}
+ #tools:has(.reefTab)>button{font-size:11px}
+}
+@container (max-width:314px){
+ #tools:has(.reefTab) .wayTabs button{padding-inline:3px}
+ #tools:has(.reefTab) .wayTabs{gap:1px}
+ #tools:has(.reefTab)>button{padding-inline:4px}
+}
+@media(max-height:540px) and (min-width:466px) and (max-width:550px){
+ header{gap:6px;padding:2px 4px}
+ #stats .stat b{font-size:11px}
+ #clock button svg{display:none}
+ #clock button{min-width:31px;padding:5px}
+ .islandTitle>svg{display:none}
+ .islandTitle h1{font-size:18px}
+ .chapter:before,.chapter:after{width:18px}
+ .voyageMenu{padding-inline:8px}
+}
+.slotOptions{display:grid;gap:10px;margin-top:14px}
+#dlg[data-scene=slots] details{margin-top:14px}
+#dlg[data-scene=slots] summary{cursor:pointer;color:#135955;font-weight:bold;min-height:40px;padding-block:10px}
+@media(max-width:465px) and (min-height:541px){
+ #actions button{flex-direction:column;min-height:46px;font-size:12px;padding:4px 0;gap:2px}
+ #actions svg{width:18px;height:18px}
+ #bar{padding-block:0}
+ #bar button{min-height:36px}
+ #clock button{min-height:37px}
+}
+@media(max-width:380px) and (min-height:541px){#actions button{font-size:11.5px}}
