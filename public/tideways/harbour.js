@@ -82,7 +82,7 @@ const stamp=(n,goal,tag)=>'<div class="stamp"><span>'+tag+'</span><b>'+n+' / '+g
 const stepBack=(a,t)=>btn(a,'‹　'+t,'hollow block');
 const autoName=()=>s.focus<0?'おまかせ':sectors[s.focus]+'優先';
 function boardSkin(name){
- const dep={reef:'map',fleet:'flag',market:'money',cup:'flag',podium:'flag',trade:'trade',bonds:'seal',offer:'seal',list:'book',policy:'policy',lab:'lab',budget:'money',rail:'map',sea:'map',house:'flag',journal:'book',catalog:'plus',town:'flag',tile:'eye',renew:'up',rebuild:'up',badge:'flag',aid:'money',tech:'lab',slots:'book',routeBill:'flag',help:'help',confirm:'help',price:'money'};
+ const dep={reef:'map',fleet:'flag',invite:'flag',market:'money',cup:'flag',podium:'flag',trade:'trade',bonds:'seal',offer:'seal',list:'book',policy:'policy',lab:'lab',budget:'money',rail:'map',sea:'map',house:'flag',journal:'book',catalog:'plus',town:'flag',tile:'eye',renew:'up',rebuild:'up',badge:'flag',aid:'money',tech:'lab',slots:'book',routeBill:'flag',help:'help',confirm:'help',price:'money'};
  const on=dep[name];dlg.dataset.scene=name;dlg.classList.toggle('theatre',!!on);dlg.classList.toggle('still',!motion);
  const top=$('head').firstElementChild,em=top.querySelector('.eyebrow');
  if(!on){em.textContent='MIRA';return}

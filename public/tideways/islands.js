@@ -420,7 +420,7 @@ function reefRequest(p,j){
  }
  return btn('reefCall:'+j,sketch(flagSprite(p.pair))+
  '<span><b>'+reefOfferName(p)+'</b><small>'+test[0]+' '+Math.max(0,p.value)+' / '+p.target+test[2]+'　'+(done?who.ship:status)+'</small></span>'+
- '<span class="mooring"><b>'+(done?'★ ':p.earned?'✓ ':'')+p.hits+'/'+p.months+'月</b>'+bar(p.hits,p.months)+'</span>'+ic('go'),'refOrder'+(p.ready?' ready':''),false,who.ship+'　'+reefOfferName(p)+'　'+status)
+ '<span class="mooring"><b>'+(done?(p.gold?'金印':'★ 達成'):p.hits+'/'+p.months+'か月')+'</b>'+bar(p.hits,p.months)+'</span>'+ic('go'),'refOrder'+(p.ready?' ready':''),false,who.ship+'　'+reefOfferName(p)+'　'+status)
 }
 function reefPanel(i=-1,opts=null,keep=false){
  if(!m.has||practice)return;
@@ -473,11 +473,11 @@ function reefPanel(i=-1,opts=null,keep=false){
  }
  if(!plan&&!moving&&!tuning)html+='<div class="refRow">'+btn('reefFleet',ic('flag')+' 船団 '+r.stamps.filter(Boolean).length+'/6','soft')+btn('reefUndo',ic('undo')+' 戻す','hollow',!hasReefUndo())+btn('reefNext','翌月 '+ic('go'),'go')+'</div>';
  html+='<div class="refHead"><b>寄港のリクエスト</b><small>'+(m.reef?.count?'あと'+(24-r.age%24)+'か月':'開発から24か月')+'</small></div>'+
- (calls[0].master?'<div class="refDuo">金印　各船の目標達成 ＋ 同時寄港 '+r.together+' / 6月</div>':'')+
+ (calls[0].master?'<div class="refDuo">金印　各船の目標達成 ＋ 同時寄港 '+r.together+' / 6か月</div>':'')+
  calls.map((p,j)=>reefRequest(p,j)).join('');
  if(s.reef?.last?.length){
   const win=reefSchedule(r,Math.floor((r.age-1)/24)).filter(p=>r.last.includes(p.pair));
-  html+=btn('reefFleet',win.map(p=>reefLinks[p.pair].ship+'　'+(p.gold?'金印':reefCount(r.stamps[p.pair])===1?'仲間入り！':'海印')).join('・')+' ›','key block')
+  html+=btn('reefFleet',r.last.map(i=>reefLinks[i].ship+'　'+(win.find(p=>p.pair===i)?.gold?'金印':reefCount(r.stamps[i])===1?'仲間入り！':'海印')).join('・')+' ›','key block')
  }
  html+=fold('次の寄港先・遊び方',para(reefSchedule(r,Math.floor(r.age/24)+1).map(p=>reefOfferName(p)+' ＋ '+reefCalls[p.goal][0]+p.target+reefCalls[p.goal][2]).join('<br>'))+
   para('2施設を隣同士に。島で住民が働き、その月の条件を満たすと毎月36〜60万円。途中で途切れても、その期の達成月数は残ります。')+
@@ -487,9 +487,50 @@ function reefPanel(i=-1,opts=null,keep=false){
   para('隣同士の特典は種類ごとに1回。撤去・建て替えは建設費の4割を回収。月収支には購入後の配当を反映し、整備と契約の精算は含みません。'));
  modal('reef','沖合開発',html,keep);drawPanel('seaRing',280,()=>reefBase(map),t=>reefFront(t,map,index))
 }
+function inviteChoices(r){
+ const options=[];
+ if(!r.stamps.every(Boolean))return options;
+ for(let pair=0;pair<6;pair++)for(let goal=0;goal<6;goal++){
+  if(reefBooking(r,pair,goal))options.push({pair,goal,earned:!!(r.stamps[pair]&(1<<goal))})
+ }
+ return options.sort((a,b)=>Number(a.earned)-Number(b.earned))
+}
+function invitationLabel(r){
+ const round=Math.floor(r.age/24);
+ if(r.booking&&r.booking[0]>=round){
+  const [when,,p,g]=r.booking;
+  return '<div class="refDuo">'+(when===round?'招待中':'次回の招待')+'　'+reefLinks[p].ship+'・'+reefCalls[g][0]+'</div>'
+ }
+ return inviteChoices(r).length?btn('reefInvite','次の寄港に招く　'+reefInviteCost+'万 ›','soft block'):''
+}
+let invitePick=null;
+function invitePanel(ship=-1,target=-1){
+ const r=s.reef;if(!r)return;
+ const list=inviteChoices(r);
+ const v=list.find(p=>p.pair===ship&&p.goal===target)||list.find(p=>p.pair===ship)||list[0];
+ if(!v)return;
+ const plan=reefWork(s,'invite',v.pair,v.goal);if(!plan)return;
+ invitePick=v;
+ const [round,slot]=plan.next.reef.booking,old=reefSchedule(r,round)[slot],next=reefSchedule(plan.next.reef,round)[slot];
+ const button=(action,label,on,off)=>'<button data-do="'+action+'" aria-pressed="'+on+'" '+(off?'disabled':'')+'>'+label+'</button>';
+ const board='<div class="refHead"><b>次の寄港まで '+(round*24-r.age)+'か月</b><small>資金 '+fmt(s.cash)+'万</small></div>'+
+ '<div class="inviteBoats">'+reefLinks.map((o,i)=>button('reefShip:'+i,sketch(flagSprite(i))+'<b>'+o.ship+'</b>',i===v.pair,!list.some(p=>p.pair===i))).join('')+'</div>'+
+ '<div class="refHead"><b>狙う印</b><small>今期・次期の依頼を除く</small></div>'+
+ '<div class="inviteGoals">'+reefCalls.map((o,i)=>{
+  const found=list.find(p=>p.pair===v.pair&&p.goal===i),bit=1<<i;
+  const label=found?(found.earned?'金印へ':'海印へ'):r.gold[v.pair]&bit?'金印済':round<18&&r.stamps[v.pair]&bit?'海印済':'予定あり';
+  return button('reefGoal:'+i,'<b>'+o[0]+'</b><small>'+label+'</small>',i===v.goal,!found)
+ }).join('')+'</div>'+
+ '<div class="refPlan">'+reefLinks[old.pair].ship+'・'+reefCalls[old.goal][0]+' に代えて'+
+ '<b>'+reefLinks[v.pair].ship+'　'+reefOfferName(next)+'</b>'+
+ '目安　'+reefCalls[v.goal][0]+(v.goal===4?'＋':' ')+next.target+reefCalls[v.goal][2]+'以上を'+next.months+'か月'+
+ (v.earned?'<br>金印には2隻同時に6か月の寄港も必要':'')+'</div>'+
+ '<div class="refCommit">'+btn('reefFleet','戻る','hollow')+btn('reefReserve',plan.ok?reefInviteCost+'万で招く':'あと'+fmt(-plan.next.cash)+'万','key',!plan.ok)+'</div>';
+ modal('invite','船を招待',board,true)
+}
 function reefFleetPanel(){
  const r=s.reef||newReef();
- const html='<div class="refHead"><b>旗艦を1隻選ぶ</b><small>海印 '+total(r.stamps.map(reefCount))+' / 36'+(r.age>=432?'・金印 '+total(r.gold.map(reefCount)):'')+'</small></div>'+
+ const html='<div class="refHead"><b>旗艦を1隻選ぶ</b><small>海印 '+total(r.stamps.map(reefCount))+' / 36'+(r.age>=432?'・金印 '+total(r.gold.map(reefCount)):'')+'</small></div>'+invitationLabel(r)+
  reefLinks.map((link,i)=>{
   const active=r.flag===i,open=!!r.stamps[i];
   const seals=['宿','鉱','海','職','電','店'].map((v,n)=>'<i class="'+(r.gold[i]&(1<<n)?'gold':r.stamps[i]&(1<<n)?'stamp':'')+'">'+v+'</i>').join('');
@@ -503,6 +544,16 @@ function reefAction(f,id){
  if(!m.has||practice)return true;
  if(f==='reef'){reefPanel();return true}
  if(f==='reefFleet'){reefFleetPanel();return true}
+ if(f==='reefInvite'&&view==='fleet'){invitePanel();return true}
+ if(view==='invite'&&invitePick){
+  const {pair,goal}=invitePick;
+  if(f==='reefShip')invitePanel(k);
+  if(f==='reefGoal')invitePanel(pair,k);
+  if(f==='reefReserve'&&reefWork(s,'invite',pair,goal)?.ok){
+   stash();buildReef(s,'invite',pair,goal);invitePick=null;refresh();reefFleetPanel()
+  }
+  return true
+ }
  if(f==='reefFlag'&&view==='fleet'){
   if(reefWork(s,'flag',k)?.ok){stash();buildReef(s,'flag',k);refresh();reefFleetPanel()}return true
  }
