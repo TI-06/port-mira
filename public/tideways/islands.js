@@ -630,7 +630,7 @@ function welcome(){
  ];
  const lead=recent?'つづきから　'+recent.title:'無人島から始める';
  let html='<div class="opening"><div class="islandView"><div class="islandTitle">'+sailMark+'<div><div>PORT MIRA</div><h1>澪の共和国</h1></div></div>'+
- '<div class="chapter">群島編<span>v0.7.0</span></div><span class="flock" aria-hidden="true"><i></i><i></i><i></i></span></div>';
+ '<div class="chapter">群島編<span>v0.7.1</span></div><span class="flock" aria-hidden="true"><i></i><i></i><i></i></span></div>';
  html+='<div class="voyageMenu"><div class="modeHead"><b>'+(recent?'前回の島':'スタート')+'</b><small>'+(!persistent?'この端末では保存できません':bookIcon()+' 自動セーブ')+'</small></div>'+
  btn('switch:'+first.i,ic(recent?'play':'map')+'<span><b>'+lead+'</b><small>'+(recent?journeySummary(recent.state):first.bad?'保存データを保護中':'海岸に港を建てて、自分だけの島へ')+'</small></span>'+ic('go'),'setSail',first.bad)+
  '<div class="modeCards">'+paths.join('')+'</div>'+
@@ -906,7 +906,10 @@ function advance(){
 }
 function refresh(rebuild=true){
  if(!s.ways.festival)night=false;
- m=inspect(s);updateMarker();updateWatch();save();refreshScenery();flowMap();header();side();dock();lastPaint=0;
+ m=inspect(s);updateMarker();updateWatch();save();
+ // The opening menu has no visible map. Build the selected island on its first frame.
+ if(playing||showcase||practice){refreshScenery();flowMap()}
+ header();side();dock();lastPaint=0;
 }
 // Preserve a focused button and its event target across identical monthly updates.
 const stableMarkup=new WeakMap();
