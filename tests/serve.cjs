@@ -29,7 +29,7 @@ http
       return;
     }
     if (name.endsWith("/")) name += "index.html";
-    if (!/^\/(classic\/)?[\w-]+\.(webp|css|js|html)$/.test(name)) {
+    if (!/^\/((?:classic|tideways)\/)?[\w-]+\.(webp|css|js|html)$/.test(name)) {
       r.writeHead(404);
       return r.end();
     }
