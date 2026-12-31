@@ -27,6 +27,20 @@ const alternate=new URL("/tideways/",root).href;
    const books=()=>go("books","#actions");
    const choose=()=>go("choose","#tools");
    const step=()=>go("step","#clock");
+   const checkLand=async name=>{
+    // A port can be placed even if the ground never rendered. Check the visible map itself.
+    await p.waitForFunction(()=>!dlg.open&&lastPaint>0);
+    const greenFraction=await p.evaluate(()=>{
+     const map=document.querySelector("#map");
+     const pixels=map.getContext("2d").getImageData((map.width>>1)-48,(map.height>>1)-32,96,64).data;
+     let green=0;
+     for(let i=0;i<pixels.length;i+=4){
+      if(pixels[i+1]>pixels[i+2]+24&&pixels[i]>pixels[i+2])green++;
+     }
+     return green/(96*64)
+    });
+    assert(greenFraction>0.4,width+" "+name+" island centre green fraction "+greenFraction);
+   };
    const check=async name=>{
     const problems=await p.evaluate(()=>{
      const bad=[];
@@ -61,7 +75,10 @@ const alternate=new URL("/tideways/",root).href;
    await go("books");await go("bookTab:manual");await check("empty");await close();
    await go("ports");await check("courses");await close();
    assert.equal(await snap(),"[]");
-   await go("switch:0");await check("bare");
+   await go("switch:0");await check("bare");await checkLand("first");await shot("bare");
+   const empty=await raw();
+   await p.reload();await go("switch:0");await checkLand("resumed");
+   assert.equal(await raw(),empty);
    assert.equal(await p.evaluate(()=>Object.keys(s.b).length),0);
    const point=await p.evaluate(()=>{
     const r=canvas.getBoundingClientRect();
@@ -95,6 +112,7 @@ const alternate=new URL("/tideways/",root).href;
    await go("writeBook:1");await go("writeBook:2");await check("all slots");
    await go("bookTab:auto");await go("slots");await go("reset");await go("start:0");
    assert.equal(await month(),0);assert.equal(JSON.parse(await raw("prev:0")).state.t,2);
+   await checkLand("reset");
    await p.goto(alternate);
    await go("books");await go("bookTab:manual");await go("readBook:2");await go("confirmBook");
    assert.equal(await raw(),next);

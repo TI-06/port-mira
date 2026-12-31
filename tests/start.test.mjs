@@ -16,6 +16,24 @@ test("通常URLと群島編は同じ入口と配信資産を使い、旧島は�
   assert.doesNotMatch(ui, /type="file"|createObjectURL|\.download\s*=/);
 });
 
+test("建物ゼロでも初回は地形を描き、同じ島は再描画しない", () => {
+  const world = read("tideways/world.js");
+  const cache = world.slice(world.indexOf("let townLayers="),world.indexOf("let streetStamp="));
+  const draw = new Function(`
+    const s={b:{129:"port"}},m={ids:[]};
+    let draws=0;
+    const redrawArt=()=>draws++,lotFor=()=>null,rankOf=()=>0;
+    ${cache}
+    return ids=>{m.ids=ids;refreshScenery();return draws};
+  `)();
+  assert.equal(draw([]),1);
+  assert.equal(draw([]),1);
+  assert.equal(draw([129]),2);
+  assert.equal(draw([129]),2);
+  assert.equal(draw([]),3);
+  assert.equal(draw([]),3);
+});
+
 // Exercise the game's actual data functions with storage confined to a test map.
 function setup() {
   const values = new Map();

@@ -607,7 +607,8 @@ function plotArt(s,i){
  }
 }
 const cacheTown=new Map();
-let townLayers=[],moves=[],streetLamps=[],roadJobs=[],stageStamp='',shoreBoats=[],cityWindows=[];
+// null means no scenery has been drawn. An unbuilt island has a valid empty-string stamp.
+let townLayers=[],moves=[],streetLamps=[],roadJobs=[],stageStamp=null,shoreBoats=[],cityWindows=[];
 function refreshScenery(){
  let parts=m.ids.map(i=>{let o=lotFor(s,i);return i+'.'+s.b[i]+'.'+rankOf(o)+'.'+(o?.form||0)+'.'+Number(!!o?.work)}).join(',');
  if(parts!==stageStamp){redrawArt();stageStamp=parts}
