@@ -1595,3 +1595,36 @@ body.fullview .mapLeft {
 .letter32 p {
   margin: 0.75em 0 0.1em;
 }
+
+#newSea:not([hidden]){
+  display:inline-flex;align-items:center;justify-content:center;gap:5px;
+  background:linear-gradient(#ffe49b,#edb452);color:#153341;border:1px solid #ffdb86;
+  font-weight:700;font-size:13px;border-radius:24px;min-height:40px;white-space:nowrap;
+  padding:0 14px;text-decoration:none;
+}
+#newSea:focus-visible{outline:3px solid #fff;outline-offset:2px}
+@media(max-width:1250px) and (min-width:901px){
+ header{padding-inline:13px}
+ #stats{gap:9px}
+ #samples,#newSea:not([hidden]){padding-inline:9px}
+ .tools{gap:5px}
+}
+@media(max-width:1000px) and (min-width:901px){
+ #stats span svg,#newSea svg {display:none}
+ .brand{font-size:17px}
+}
+@media(max-width:900px){
+ #newSea:not([hidden]){min-height:34px;padding:0 10px;font-size:12px}
+}
+@media(max-width:410px){
+  header{padding-inline:8px}
+  #samples,#newSea:not([hidden]){padding-inline:8px}
+  #newSea svg{display:none}
+  .tools{gap:4px}
+}
+@media(max-width:350px){
+ .brand{font-size:16px;letter-spacing:.02em;gap:4px}
+ .brand svg{width:29px}
+ #samples,#newSea:not([hidden]){font-size:11px;padding-inline:6px}
+ .hamb{padding:0 3px}
+}
