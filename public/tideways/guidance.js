@@ -63,19 +63,9 @@ function voteForecast(p){
 function quick(){
  $('lanterns').hidden=!s.ways.festival||tool!=='see'||!!planLine;
  $('lanterns').textContent=night?'昼へ':'夜景';$('lanterns').setAttribute('aria-pressed',String(night));
- let [t,d,act]=topic(),w=s.ways;let news=w.memo.find(n=>n[0]===s.t);
- let what=!m.has?'help':'project:'+panel;
- $('tools').innerHTML=(practice?btn('backHome','練習終了','endLesson'):btn('choose',showcase?'見本を終了':ic('map')+playTitles[slot]+' ▾'))+'<div class="wayTabs">'+['鉄道','航路','議会'].map((n,i)=>btn('project:'+(i+1),n,panel===i+1?'here':'')).join('')+'</div>';
+ updateBar('tools',(practice?btn('backHome','練習終了','endLesson'):btn('choose',showcase?'見本を終了':ic('map')+playTitles[slot]+' ▾'))+'<div class="wayTabs">'+['鉄道','航路','議会'].map((n,i)=>btn('project:'+(i+1),n,panel===i+1?'here':'')).join('')+(m.has&&!practice?btn('reef','沖合','reefTab'+(s.reef?.last?.length?' won':m.reef?.count&&s.reef.age>0&&s.reef.age%24<3?' arrivals':'')):'')+'</div>');
  if(planLine){
   $('guide').dataset.do='cancelPlan';$('guide').innerHTML='<b>経路の下見中　×</b>　敷設前の収支を確認できます';
- }else{
-  let noteVisible=news&&(news[1].includes('実用化')||news[1].includes('採決')||news[1].includes('可決')||news[1].includes('見送り')||news[1].includes('成績')||news[1].includes('航路が')||news[1].includes('予報'));
-  if(!m.has||s.debt>=1800||m.ids.length!==m.connected.size||m.staff||m.fuel){let a=hint();t=a[0];d=a[1];what=m.has?'budget':'help'}
-  else if(noteVisible){t=news[1];d='島の記録を見る';what='journal'}
-  else if(m.rough){t='台風　運航 '+m.slots+'枠';d='今月は沿岸設備に塩害。'+(w.deliveries[2]?'灯台を頼りに定期便は航行中。':'定期便は港で待機します。');what='project:2'}
-  else if(night&&tool==='see'){t='星渡りの夜';d='灯台と船に灯りがともりました。';what='journal'}
-  else if(innerWidth>960&&w.age>0){[t,d]=hint();what='journal'}
-  $('guide').dataset.do=what;$('guide').innerHTML='<b>'+t+' ›</b>'+(innerWidth<620&&innerHeight<660?'':d)
  }
  renderWarning();
  $('guide').hidden=!risks.length&&!planLine;
@@ -138,10 +128,14 @@ function savedCities(){
   let a=i===slot?s:load(i);
   return card((protectedSlots.has(i)?note('元の記録を保護中です。変更は保存されません。',true):'')+sub(playTitles[i],i===slot?pill('選択中'):btn('switch:'+i,'この島へ','go'))+fact(month(a.t),fmt(a.cash)+'万円')+fact('水産 ／ 鉱工 ／ 観光',a.sent.join(' ／ '))+
    (i===slot?'<div class="flex">'+btn('reset','この枠を最初から','hollow')+'</div>':''),slot===i)
- }).join('')+note(persistent?'群島編の記録は、このブラウザの中に保存されます。以前の港町とは別の島です。':'閉じると記録を失います。',!persistent)+btn('motion',motion?'アニメを止める':'アニメを動かす','soft block')+btn('choose','スタート画面へ','hollow block'))
+ }).join('')+note(persistent?'群島編の記録は、このブラウザの中に保存されます。以前の港町とは別の島です。':'閉じると記録を失います。',!persistent)+liteButton()+btn('motion',motion?'アニメを止める':'アニメを動かす','soft block')+btn('choose','スタート画面へ','hollow block'))
+}
+function liteButton(){
+ return btn('lite',liteView?'軽量表示中　自動に戻す':'動きが重いときは軽量表示へ','soft block')
 }
 function instructions(){
- modal('help','港町の分岐点',para('3年目の同じ港町から、別々の枠で実験できます。どの街でも鉄道・航路・議会を自由に組み合わせられます。')+
+ modal('help','港町の分岐点',para('3年目の同じ港町から、別々の枠で実験できます。どの街でも鉄道・航路・議会を自由に組み合わせられます。')+liteButton()+
+  sub('沖合開発')+para('海の「＋」を選び、施設を建設。隣同士で港に特典がつきます。寄港条件を満たすと、船と特典が手に入ります。')+(m.has?btn('reef','沖合へ','go block'):'')+
   sub('群島杯')+para('トロフィーから参加。船便を選び、★の得点が高い月に「今月で勝負」を押そう。島に戻って建設もできます。')+(m.has?btn('cup',cupIcon()+'群島杯を見る','go block'):'')+
   sub('街の暮らしと再開発')+para('朝・昼・夕・夜は、月を止めても約80秒で一巡します。地図の時刻と人口から街の出来事へ。建物や道路を押すと発展の条件、改修、建て替えを確認できます。地図右下の目の印で街を広く眺められます。')+
   sub('島の育て方')+para('画面下の「ヒント」から今の島に合う次の一手を見られます。地図の候補は「×」で消せます。')+btn('growth',lightbulb()+'ヒントを見る','soft block')+
@@ -394,7 +388,7 @@ function updateWatch(){
 }
 function renderWarning(){
  const b=$('adviceBtn'),g=$('guide'),first=risks[0],level=first?.urgent?'critical':first?'watch':'clear';
- b.innerHTML=shieldIcon(!!first)+'<span>ガイド</span>'+(first?'<b>'+risks.length+'</b>':'');
+ updateBar('adviceBtn',shieldIcon(!!first)+'<span>ガイド</span>'+(first?'<b>'+risks.length+'</b>':''));
  b.dataset.level=level;b.title='危機ガイド・3か月の見通し';
  b.setAttribute('aria-expanded',String(!growthOpen&&!$('advicePanel').hidden));
  b.setAttribute('aria-label','危機ガイド'+(first?'　要確認'+risks.length+'件':''));
