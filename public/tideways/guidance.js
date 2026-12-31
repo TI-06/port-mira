@@ -3,7 +3,7 @@
 // projects
 let planLine=null,panel=1,railOrigin=false;
 const covers=[null,panorama(1),panorama(2),panorama(3)],postcards=covers;
-const playTitles=['無人島','海岸鉄道','群島交易','共和国議会'],english=['SANDBOX','RAILWAY','TRADE WINDS','ASSEMBLY'];
+const playTitles=['無人島','海岸鉄道','群島交易','共和国議会','白浜の街'],english=['SANDBOX','RAILWAY','TRADE WINDS','ASSEMBLY'];
 const learnTitles=['','鉄道を敷く','航路を結ぶ','公約を選ぶ'];
 const captions=['','漁港、採石場、宿。どの渋滞から解消する？','荷物を今売るか、貯めて離島に届けるか。','半年後の採決で、3団体のうち2票を取ろう。'];
 function returnLink(){
@@ -17,7 +17,7 @@ function choose(live=false){
   let state=i===slot?s:load(i), label=protectedSlots.has(i)?'記録を保護中':get(i)&&(state.ways.age>0||state.cash!==1500)?'続きから　'+month(state.t):learnTitles[i];
   return btn('switch:'+i,'<span class="startCover" aria-hidden="true"></span><div class="introText"><small>0'+i+'　'+english[i]+'</small><h2>'+playTitles[i]+'</h2><div>'+captions[i]+'</div><b>'+label+ic('go')+'</b></div>','postcard')
  }).join('');
- modal('choose','港町の分岐点','<div class="introHead"><div class="eyebrow">PORT MIRA　 /　 群島編</div><h2>澪の共和国</h2><p>同じ港町を、違う未来へ。<br class="narrow">島ごとに自動保存します。</p></div><div class="covers">'+choices+'</div><div class="startRow">'+btn('switch:0',ic('map')+(load(0).ways.age?'無人島の続きから':'無人島から自由に造る'),'soft')+btn('sample',ic('eye')+'発展した街を見る','sampleStart')+btn('cupSample',cupIcon()+'群島杯を試す','cupDemo')+btn('practice:0',shieldIcon()+'危機ガイドを試す','lessonStart')+btn('slots','成績と保存枠','hollow')+btn('help','遊び方','hollow')+'</div>'+returnLink()+(protectedSlots.size?note('読み込めない枠は上書きしません。他の島は遊べます。',true):'')+(persistent?'':note('この環境では閉じるとセーブは失われます。',true)));
+ modal('choose','港町の分岐点','<div class="introHead"><div class="eyebrow">PORT MIRA　 /　 群島編</div><h2>澪の共和国</h2><p>同じ港町を、違う未来へ。<br class="narrow">島ごとに自動保存します。</p></div><div class="covers">'+choices+'</div><div class="startRow">'+btn('switch:0',ic('map')+(load(0).ways.age?'無人島の続きから':'無人島から自由に造る'),'soft')+(get(4)!==null?btn('switch:4',ic('map')+'白浜の街の続き','sampleStart'):btn('sample',ic('eye')+'発展した街を見る','sampleStart'))+btn('cupSample',cupIcon()+'群島杯を試す','cupDemo')+btn('practice:0',shieldIcon()+'危機ガイドを試す','lessonStart')+btn('slots','成績と保存枠','hollow')+btn('help','遊び方','hollow')+'</div>'+returnLink()+(protectedSlots.size?note('読み込めない枠は上書きしません。他の島は遊べます。',true):'')+(persistent?'':note('この環境では閉じるとセーブは失われます。',true)));
  content.querySelectorAll('.startCover').forEach((e,i)=>e.replaceWith(covers[i+1]))
 }
 function waysMenu(i=panel){
@@ -134,7 +134,7 @@ function compare(){
 }
 function savedCities(){
  if(practice){showAdvice();return}
- modal('slots','成績と保存枠',compare()+[1,2,3,0].map(i=>{
+ modal('slots','成績と保存枠',compare()+(get(4)!==null?[4,1,2,3,0]:[1,2,3,0]).map(i=>{
   let a=i===slot?s:load(i);
   return card((protectedSlots.has(i)?note('元の記録を保護中です。変更は保存されません。',true):'')+sub(playTitles[i],i===slot?pill('選択中'):btn('switch:'+i,'この島へ','go'))+fact(month(a.t),fmt(a.cash)+'万円')+fact('水産 ／ 鉱工 ／ 観光',a.sent.join(' ／ '))+
    (i===slot?'<div class="flex">'+btn('reset','この枠を最初から','hollow')+'</div>':''),slot===i)
@@ -978,16 +978,39 @@ function startSample(){
  showcase={s,undo,panel,night,tool,x:cam.x,y:cam.y,z:cam.z};
  resetWatch();s=createHarbour();undo=[];night=false;nightPin=false;tool='see';hover=-1;fx=[];
  cam.z=1;cam.x=cam.y=0;rescale();refresh();
- say('見本の街です。自由に操作できます。保存はされません。')
+ say(get(4)===null&&persistent?'見本の街です。「記録」から自分の島にできます':'見本の街です。保存した島は変わりません')
 }
 function endSample(){
  if(!showcase)return;
  if(wideView)wide(false);hideAdvice();clearMarker();closeModal();speed(0);cancelPlan();resetWatch();
  $('toast').hidden=true;const old=showcase;s=old.s;undo=old.undo;panel=old.panel;night=old.night;tool=old.tool;
  hover=-1;fx=[];cam.z=old.z;cam.x=old.x;cam.y=old.y;rescale();
- refresh();showcase=null
+ refresh();showcase=null;side()
+}
+// A demo is read-only until explicitly kept. Never reuse an occupied game.
+function keepHarbourButton(){
+ if(!showcase||practice||!persistent||get(4)!==null)return '';
+ return btn('keepHarbour',ic('map')+'白浜の街を保存して続ける','key block')
+}
+function keepHarbour(){
+ if(!showcase||practice)return;
+ if(!persistent||get(4)!==null){
+  modal('harbourBusy','保存枠を確認',note(persistent?'白浜の街はすでに保存されています。スタート画面から続けられます。':'このブラウザでは保存できません。',true)+btn('close','見本に戻る','soft block'));return
+ }
+ const raw=JSON.stringify(s);
+ try{
+  if(localStorage.getItem(key+'4')!==null)throw Error();
+  localStorage.setItem(key+'4',raw);
+  if(localStorage.getItem(key+'4')!==raw)throw Error()
+ }catch{
+  modal('harbourBusy','保存を確認できません',note('空き容量と他のタブを確認してください。この見本は開いたままです。',true)+btn('close','見本に戻る','soft block'));return
+ }
+ const oldCamera={z:cam.z,x:cam.x,y:cam.y},oldPanel=panel;
+ switchTo(4);panel=oldPanel;Object.assign(cam,oldCamera);rescale();side();
+ say('白浜の街を保存しました。ここからは自動保存です')
 }
 function townAction(f,id){
+ if(f==='keepHarbour'){keepHarbour();return true}
  if(f==='sample'){startSample();return true}
  if(f==='town'){townPanel();return true}
  if(f==='wide'){closeModal();wide(!wideView);return true}

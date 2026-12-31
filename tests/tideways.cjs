@@ -72,6 +72,48 @@ assert(Island.build(original, "port", Island.tile(5, 8)).ok);
       await action("cupBack");
       await action("choose","#tools");
       assert.equal(await snapshot(),before);
+      await action("close","#head");
+      assert.doesNotMatch(await p.locator("#tools").innerText(), /見本を終了/);
+      await action("choose","#tools");
+
+      // A saved harbour is independent. The small phone uses the journal instead of the podium.
+      const originalSlots = () => p.evaluate(() => [0,1,2,3].map(n => get(n)));
+      const untouched = await originalSlots();
+      if (width === 320) {
+        await action("sample");
+        await action("step","#clock");
+        await action("journal","#actions");
+      } else {
+        await action("cupSample");
+        await action("enterCup:0");
+        await action("cupFocus:0");
+        await action("signal");
+        await action("cupNext");
+        await action("cupFocus:1");
+        await action("cupNext");
+        await action("cupNext");
+        assert.equal(await p.evaluate(() => s.cup.wins[0]),1);
+      }
+      const harbour = await p.evaluate(() => JSON.stringify(s));
+      await action("keepHarbour");
+      assert.equal(await p.evaluate(() => slot),4);
+      assert.equal(await p.evaluate(() => get(4)),harbour);
+      assert.deepEqual(await originalSlots(),untouched);
+      await p.reload();
+      await action("switch:4");
+      assert.equal(await p.evaluate(() => JSON.stringify(s)),harbour);
+      await action("step","#clock");
+      const continued = await p.evaluate(() => get(4));
+      assert.equal(JSON.parse(continued).t, JSON.parse(harbour).t+1);
+      await action("choose","#tools");
+      await action("cupSample");
+      await action("close","#head");
+      await action("journal","#actions");
+      assert.equal(await p.locator('[data-do="keepHarbour"]').count(),0);
+      await p.evaluate(() => keepHarbour());
+      assert.equal(await p.evaluate(() => get(4)),continued);
+      await action("close");
+      await action("choose","#tools");
       await action("switch:1");
       await action("step","#clock");
       const month = await p.evaluate(() => s.t);
@@ -99,7 +141,7 @@ assert(Island.build(original, "port", Island.tile(5, 8)).ok);
       await p.waitForFunction(() => window.miraLoaded);
       assert.deepEqual(JSON.parse(await originalSave()).board, JSON.parse(city).board);
       assert.deepEqual(errors, []);
-      console.log("PASS",width,"saved port, race, preview, reload, return");
+      console.log("PASS",width,"saved port, race, preview, harbour, reload, return");
       await context.close();
     }
   } finally {
