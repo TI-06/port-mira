@@ -277,7 +277,7 @@ function cupOutcome(before){
  let q=h.quarter%4,win=h.rank===1,delta=Math.max(...h.scores)-h.scores[0];
  modal('podium',cupSeasons[q]+'の群島杯',cupRaceArt(h.scores,h.name+'　'+(win?'優勝！':h.rank+'位'))+
  '<div class="resultTitle">'+jewel(win?'medal':cupIcons[h.k])+'<div><b>'+(win?'港に優勝旗が立ちました':'首位まであと'+delta+'点')+'</b><small>'+cupTitles[h.k]+'部門　'+cupTierNames[h.league]+'級　'+h.scores[0]+'点</small></div></div>'+
- raceLog(h)+btn('cupBack',ic('eye')+'島に戻る','key block')+btn('cup','次の大会を見る '+ic('go'),'go block')+cupRecord());
+ raceLog(h)+keepHarbourButton()+btn('cupBack',ic('eye')+'島に戻る',showcase?'soft block':'key block')+btn('cup','次の大会を見る '+ic('go'),'go block')+cupRecord());
  drawRace(before||h.scores,h.scores,q,win,1,before?1-1/(3-h.start%3):1)
 }
 function starChart(s,m,k){
@@ -396,6 +396,7 @@ const protectedSlots=new Set();
 let loadedRaw=null;
 function get(k){if(!persistent&&Object.hasOwn(local,k))return local[k];try{return localStorage.getItem(key+k)}catch{persistent=false;return local[k]||null}}
 function set(k,v){local[k]=v;try{localStorage.setItem(key+k,v)}catch{persistent=false}}
+function freshIsland(n){return n===4?createHarbour():n?startTown():base()}
 function load(n,v=get(n)){
  protectedSlots.delete(n);
  if(v!==null){
@@ -408,7 +409,7 @@ function load(n,v=get(n)){
    const info=inspect(a);if(a.cup?.race)cupForecast(a,info);return a
   }catch{protectedSlots.add(n)}
  }
- return n?startTown():base()
+ return freshIsland(n)
 }
 function save(){
  if(practice||showcase||protectedSlots.has(slot))return;
@@ -438,9 +439,9 @@ function switchTo(n,reset=false){
  if(showcase)endSample();if(wideView)wide(false);
  clearMarker();if(reset)delete favourites[n];
  if(practice)leavePractice();hideAdvice();resetWatch();$('toast').hidden=true;
- closeModal();speed(0);if(s&&n!==slot)save();cancelPlan();slot=n;panel=n||1;night=false;loadedRaw=get(slot);
+ closeModal();speed(0);if(s&&n!==slot)save();cancelPlan();slot=n;panel=n>=1&&n<=3?n:1;night=false;loadedRaw=get(slot);
  if(reset)protectedSlots.delete(n);
- s=reset?(n?startTown():base()):load(n,loadedRaw);
+ s=reset?freshIsland(n):load(n,loadedRaw);
  tool=s.b&&Object.values(s.b).includes('port')?'see':'port';hover=-1;fx=[];undo=[];cam.z=1;cam.x=cam.y=0;rescale();refresh();$('tray').scrollLeft=0;
  if(protectedSlots.has(slot))say('この枠は記録を保護中です。変更は保存されません')
 }
@@ -679,4 +680,6 @@ canvas.onkeydown=e=>{
 };
 document.addEventListener('visibilitychange',()=>{if(document.hidden){stopHold();drag=null;pointers.clear();pinch=null;roadPreview=[];hover=-1;speed(0);lastPaint=0}});
 new ResizeObserver(resize).observe(frame);
-resize();switchTo(get('slot')==null?1:clamp(Math.floor(Number(get('slot'))||0),0,3));requestAnimationFrame(paint);choose();
+resize();
+const lastIsland=get('slot');
+switchTo(lastIsland==='4'&&get(4)!==null?4:/^[0-3]$/.test(lastIsland)?Number(lastIsland):1);requestAnimationFrame(paint);choose();
