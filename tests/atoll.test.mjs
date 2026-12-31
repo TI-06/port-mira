@@ -180,3 +180,45 @@ test("2巡目の金印には両船の同時寄港が必要。達成回数を超�
   assert.equal(s.reef.together,0);
   assert.equal(sum(s.reef.gold),0);
 });
+
+test("船団の招待は未獲得の条件に限定。予約しても今の2隻、成績、月は変わらない", () => {
+  const s=createHarbour();
+  placeAt(s,0,1);placeAt(s,1,3);
+  assert(!reefWork(s,"invite",5,4));
+  const r=s.reef;
+  r.age=735;
+  r.stamps=[63,63,63,63,63,47];
+  r.gold=[7,0,0,0,0,0];
+  const now=reefSchedule(r),later=reefSchedule(r,31);
+  for(const item of [...now,...later])assert(!reefWork(s,"invite",item.pair,item.goal));
+  assert(!reefWork(s,"invite",0,2));
+  const before=structuredClone(s);
+  const plan=reefWork(s,"invite",5,4);
+  assert(plan.ok);
+  assert.deepEqual(before,s);
+  assert(!buildReef({...s,cash:599},"invite",5,4));
+  assert(buildReef(s,"invite",5,4));
+  assert.equal(s.cash,before.cash-600);
+  assert.equal(s.t,before.t);
+  assert.deepEqual(reefSchedule(s.reef),now);
+  assert.deepEqual(s.reef.stamps,before.reef.stamps);
+  assert(!buildReef(s,"invite",1,4));
+  const saved=JSON.parse(JSON.stringify(s));
+  assert(validReef(saved.reef));
+  assert(!validReef({...saved.reef,booking:[31,2,5,4]}));
+  for(let i=0;i<9;i++)assert(tick(saved));
+  assert.equal(saved.reef.age,744);
+  const ships=reefSchedule(saved.reef);
+  assert(ships.some(p=>p.pair===5&&p.goal===4));
+  assert.notEqual(ships[0].pair,ships[1].pair);
+  assert(!buildReef(saved,"invite",1,4));
+  const target=state=>inspect(state).reef.calls.find(p=>p.pair===5);
+  assert(!target(saved).ready);
+  // The invitation alone cannot satisfy the 95 spare-power requirement.
+  placeAt(saved,2,2);
+  assert(target(saved).ready);
+  for(let i=0;i<24;i++)assert(tick(saved));
+  assert.deepEqual(reefSchedule(saved.reef),reefSchedule({...saved.reef,booking:undefined}));
+  assert(saved.reef.stamps[5]&16);
+  assert(validReef(saved.reef));
+});

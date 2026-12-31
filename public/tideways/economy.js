@@ -703,7 +703,10 @@ const reefCount=mask=>mask.toString(2).replaceAll('0','').length;
 const reefIndex=n=>Number.isInteger(n)&&n>=0&&n<6;
 function validReef(r){
  const list=(arr,len,max,min=0)=>Array.isArray(arr)&&arr.length===len&&arr.every(n=>Number.isInteger(n)&&n>=min&&n<=max);
- return r&&list(r.sites,6,3,-1)&&list(r.hits,2,24)&&list(r.stamps,6,63)&&list(r.gold,6,63)&&r.gold.every((v,i)=>(v&r.stamps[i])===v)&&
+ return r&&(!Object.hasOwn(r,'booking')||(
+  list(r.booking,4,Number.MAX_SAFE_INTEGER)&&[0,1].includes(r.booking[1])&&
+  reefIndex(r.booking[2])&&reefIndex(r.booking[3])&&r.booking[0]<=Math.floor(r.age/24)+1))&&
+ list(r.sites,6,3,-1)&&list(r.hits,2,24)&&list(r.stamps,6,63)&&list(r.gold,6,63)&&r.gold.every((v,i)=>(v&r.stamps[i])===v)&&
  Number.isInteger(r.together)&&r.together>=0&&r.together<=6&&Number.isSafeInteger(r.age)&&r.age>=0&&
  (r.flag===-1||reefIndex(r.flag)&&r.stamps[r.flag]>0)&&Array.isArray(r.last)&&r.last.length<=2&&r.last.every(n=>reefIndex(n))
 }
@@ -714,7 +717,12 @@ function reefWork(s,op,i,k){
  const r=s.reef||newReef();
  if(!Object.values(s.b).includes('port')||!validReef(r))return null;
  let cost=0,points=0,sites=r.sites.slice(),flag=r.flag;
- if(op==='flag'){
+ let booking;
+ if(op==='invite'){
+  booking=reefBooking(r,i,k);
+  if(!booking)return null;
+  cost=reefInviteCost
+ }else if(op==='flag'){
   if(!reefIndex(i)||!r.stamps[i]||i===flag)return null;
   flag=i
  }else{
@@ -730,6 +738,7 @@ function reefWork(s,op,i,k){
   }else return null
  }
  const next={...s,cash:s.cash-cost,rp:s.rp-points,reef:{...r,sites,flag}};
+ if(booking)next.reef.booking=booking;
  return {cost,points,next,ok:next.cash>=0&&next.rp>=0}
 }
 function buildReef(s,op,i,k){
@@ -767,11 +776,28 @@ function reefSchedule(r,round=Math.floor(r.age/24)){
  const cycle=Math.floor(round/18),block=Math.floor(round/3)%6;
  return [0,1].map(j=>{
   const pos=(round%3)*2+j;
-  const pair=(pos+block+cycle+(pos%2?0:2*(cycle%3)))%6;
-  const goal=(pair+block+cycle)%6;
+  const booked=r.booking?.[0]===round&&r.booking[1]===j;
+  const pair=booked?r.booking[2]:(pos+block+cycle+(pos%2?0:2*(cycle%3)))%6;
+  const goal=booked?r.booking[3]:(pair+block+cycle)%6;
   const mark=r.stamps[pair],level=Math.min(2,Math.floor(reefCount(mark&~(1<<goal))/2));
   return {pair,goal,level,months:6+3*level,target:reefCalls[goal][1][level],earned:!!(mark&(1<<goal)),master:cycle>0,gold:!!(r.gold[pair]&(1<<goal))}
  })
+}
+// A charter replaces one future visit. It never advances the calendar or awards a seal.
+const reefInviteCost=600;
+function reefBooking(r,pair,goal){
+ if(!reefIndex(pair)||!reefIndex(goal)||!r.stamps.every(Boolean)||!r.sites.some(i=>i>=0))return null;
+ const round=Math.floor(r.age/24);
+ if(r.booking&&r.booking[0]>=round)return null;
+ const need=(round+1>=18?r.gold:r.stamps);
+ if(need[pair]&(1<<goal))return null;
+ const current=reefSchedule(r,round),next=reefSchedule(r,round+1);
+ if([...current,...next].some(p=>p.pair===pair&&p.goal===goal))return null;
+ // The same ship cannot occupy both berths. Prefer to keep unfinished routes.
+ let slot=next.findIndex(p=>p.pair===pair);
+ if(slot<0)slot=next.findIndex(p=>p.master?p.gold:p.earned);
+ if(slot<0)slot=next.findIndex(p=>p.goal===goal);
+ return [round+1,slot<0?1:slot,pair,goal]
 }
 function reefTrade(s,e,visitors,ore,sea,local,spare,buyers){
  const numbers=[visitors,ore,sea,local,spare,buyers];

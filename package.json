@@ -1,6 +1,6 @@
 {
   "name": "port-mira",
-  "version": "0.6.0",
+  "version": "0.6.1",
   "private": true,
   "description": "澪の共和国 — 架空の島国ミラを舞台にした国家経営シミュレーション体験版",
   "scripts": {

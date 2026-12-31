@@ -246,7 +246,7 @@ function rescale(){
 function toWorld(x,y){return [(x-cam.w/2-cam.x)/cam.scale,(y-cam.h/2-cam.y)/cam.scale]}
 function zoom(z,x=cam.w/2,y=cam.h/2){let [a,b]=toWorld(x,y);cam.z=clamp(z,1,Math.min(11,4.35*cam.z/cam.scale));rescale();cam.x=x-cam.w/2-a*cam.scale;cam.y=y-cam.h/2-b*cam.scale;rescale()}
 function paint(now){
- requestAnimationFrame(paint);if(document.hidden||lastPaint>0&&(!motion||now-lastPaint<(dlg.open?view==='choose'||view==='reef'||view==='fleet'||view==='cup'||view==='market'||view==='podium'?Infinity:112:liteView&&!drag?48:32)))return;
+ requestAnimationFrame(paint);if(document.hidden||lastPaint>0&&(!motion||now-lastPaint<(dlg.open?view==='choose'||view==='reef'||view==='fleet'||view==='invite'||view==='cup'||view==='market'||view==='podium'?Infinity:112:liteView&&!drag?48:32)))return;
  drawBudget(now);lastPaint=now;visibleRect=[...toWorld(0,0),...toWorld(cam.w,cam.h)];
  const t=motion?now/1000:0,{w,h,scale}=cam;
  if(sunStart===null)sunStart=t;const L=sunPosition(t);lastLight=L;clockPaint(L);sceneryTime=t;

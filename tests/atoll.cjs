@@ -64,6 +64,8 @@ const url = new URL("/tideways/",process.argv[2] || "http://127.0.0.1:8827/").hr
    await fits("won");await snap("arrival");
    await go("reefFleet");await fits("fleet");await snap("fleet");
    assert.equal(await page.locator(".refSeals .stamp").count(),1);
+   assert(await page.evaluate(()=>[...document.querySelectorAll(".refSeals i")].every(n=>n.offsetWidth===n.offsetHeight)));
+   assert.equal(await page.locator('[data-do="reefInvite"]').count(),0);
    await go("close","#head");
    await page.reload();await go("switch:4");
    assert.equal(await saved(),won);await fits("after reload");
