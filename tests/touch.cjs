@@ -76,7 +76,7 @@ const { chromium } = require("playwright"),
       await wait(275);
       await tap("confirm");
     }
-    const pageURL = process.argv[2] || "http://127.0.0.1:8827/";
+    const pageURL = process.argv[2] || "http://127.0.0.1:8827/harbor";
     const requests = [],
       version = require("../package.json").version;
     if (pageURL.startsWith("http")) {

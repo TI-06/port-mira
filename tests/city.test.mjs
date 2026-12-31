@@ -274,7 +274,7 @@ test("10世紀の運営。物価・人口・残高・履歴・再読み込み", 
 test("画面の構文と画像の参照、HTML内の外部依存なし", () => {
   const dir = new URL("../public/", import.meta.url),
     files = readdirSync(dir);
-  const html = readFileSync(new URL("index.html", dir), "utf8");
+  const html = readFileSync(new URL("harbor.html", dir), "utf8");
   assert(!html.includes("https:"));
   for (const js of ["events.js", "town.js", "world.js", "ui.js"]) {
     new Script(readFileSync(new URL(js, dir), "utf8"));
@@ -324,7 +324,7 @@ test("同時竣工が多数あっても履歴を整理し、保存と再開が�
 });
 test("初期HTMLとスクリプトの公開版が一致する", () => {
   const html = readFileSync(
-    new URL("../public/index.html", import.meta.url),
+    new URL("../public/harbor.html", import.meta.url),
     "utf8",
   );
   const version = JSON.parse(

@@ -82,7 +82,7 @@ const stamp=(n,goal,tag)=>'<div class="stamp"><span>'+tag+'</span><b>'+n+' / '+g
 const stepBack=(a,t)=>btn(a,'‹　'+t,'hollow block');
 const autoName=()=>s.focus<0?'おまかせ':sectors[s.focus]+'優先';
 function boardSkin(name){
- const dep={reef:'map',fleet:'flag',invite:'flag',market:'money',cup:'flag',podium:'flag',trade:'trade',bonds:'seal',offer:'seal',list:'book',policy:'policy',lab:'lab',budget:'money',rail:'map',sea:'map',house:'flag',journal:'book',catalog:'plus',town:'flag',tile:'eye',renew:'up',rebuild:'up',badge:'flag',aid:'money',tech:'lab',slots:'book',routeBill:'flag',help:'help',confirm:'help',price:'money'};
+ const dep={ports:'map',trials:'flag',books:'book',bookCheck:'book',reef:'map',fleet:'flag',invite:'flag',market:'money',cup:'flag',podium:'flag',trade:'trade',bonds:'seal',offer:'seal',list:'book',policy:'policy',lab:'lab',budget:'money',rail:'map',sea:'map',house:'flag',journal:'book',catalog:'plus',town:'flag',tile:'eye',renew:'up',rebuild:'up',badge:'flag',aid:'money',tech:'lab',slots:'book',routeBill:'flag',help:'help',confirm:'help',price:'money'};
  const on=dep[name];dlg.dataset.scene=name;dlg.classList.toggle('theatre',!!on);dlg.classList.toggle('still',!motion);
  const top=$('head').firstElementChild,em=top.querySelector('.eyebrow');
  if(!on){em.textContent='MIRA';return}
@@ -304,8 +304,8 @@ function journal(){
   return btn('badge:'+k,picture(emblems[k])+'<strong>'+n+'</strong>'+(hit?'<b>獲得！</b>':'<small>'+v[k].join(' / ')+'</small>'+bar(...v[k])),'tileChoice buildToken '+(hit?'won':'seeking'))
  }).join('')+'</div>';
  const latest=s.news[0];
- let b=keepHarbourButton()+townButton()+(m.has?passBtn('cup','medal','群島杯',s.cup?'参加 '+s.cup.starts+'回 ・ 優勝 '+total(s.cup.wins)+'回':'観光・産業・自然保護'):'')+sub('島の称号',pill(s.awards.length+' / 6'))+cards+
- (!showcase&&!practice?passBtn('slots','medal','島を比べる','保存枠と最初の12か月'):'')+
+ let b=keepHarbourButton()+(!showcase&&!practice?btn('books',bookIcon()+'セーブ・ロード','go block'):'')+townButton()+(m.has?passBtn('cup','medal','群島杯',s.cup?'参加 '+s.cup.starts+'回 ・ 優勝 '+total(s.cup.wins)+'回':'観光・産業・自然保護'):'')+sub('島の称号',pill(s.awards.length+' / 6'))+cards+
+ (!showcase&&!practice?passBtn('slots','medal','島の設定と成績','軽量表示・港町の3コースを比較'):'')+
  (s.ways.festival?passBtn('lanterns','tower',night?'昼の港へ':'星渡りの夜を見る','灯台と船の光の祭り'):fold('星渡りの夜　'+(Number(!!s.ways.deliveries[2])+Number(s.ways.built.includes(1)))+' / 2',festivalHelp()))+
  fold('島だより'+(latest?'　'+month(latest[0]):''),note(hint().join('<br>'))+(s.news.slice(0,8).map(([t,b])=>'<p class="eventLine"><small>'+month(t)+'</small>'+b+'</p>').join('')||para('海況や取引の変化がここに残ります。')))+
  fold('月ごとの記録',s.ledger.length?'<table><tr><th>年月</th><th>資金</th><th>海</th><th>支持</th><th>船便</th></tr>'+s.ledger.slice(-12).reverse().map(([cash,e,u,n],i)=>'<tr><td>'+month(s.t-i-1)+'</td><td>'+fmt(cash)+'万</td><td>'+e+'%</td><td>'+u+'%</td><td>'+n+'</td></tr>').join('')+'</table>':para('翌月から記録が残ります。'));

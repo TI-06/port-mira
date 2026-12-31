@@ -239,14 +239,14 @@ function resize(){
  const d=Math.min(devicePixelRatio,liteView?1:compactDraw?1.25:2);canvas.width=Math.floor(w*d);canvas.height=Math.floor(h*d);rescale();if(hotSite)focusAdvice()
 }
 function rescale(){
- cam.scale=Math.min((cam.w-8)/1080,(cam.h-16)/715)*cam.z;
+ cam.scale=Math.max(.05,Math.min((cam.w-8)/1080,(cam.h-16)/715))*cam.z;
  let maxX=Math.max(0,598*cam.scale-cam.w*.35),maxY=Math.max(0,418*cam.scale-cam.h*.32);
  cam.x=clamp(cam.x,-maxX,maxX);cam.y=clamp(cam.y,-maxY,maxY);lastPaint=0;
 }
 function toWorld(x,y){return [(x-cam.w/2-cam.x)/cam.scale,(y-cam.h/2-cam.y)/cam.scale]}
 function zoom(z,x=cam.w/2,y=cam.h/2){let [a,b]=toWorld(x,y);cam.z=clamp(z,1,Math.min(11,4.35*cam.z/cam.scale));rescale();cam.x=x-cam.w/2-a*cam.scale;cam.y=y-cam.h/2-b*cam.scale;rescale()}
 function paint(now){
- requestAnimationFrame(paint);if(document.hidden||lastPaint>0&&(!motion||now-lastPaint<(dlg.open?view==='choose'||view==='reef'||view==='fleet'||view==='invite'||view==='cup'||view==='market'||view==='podium'?Infinity:112:liteView&&!drag?48:32)))return;
+ requestAnimationFrame(paint);if(document.hidden||dlg.open&&!playing&&!showcase&&!practice||lastPaint>0&&(!motion||now-lastPaint<(dlg.open?view==='choose'||view==='books'||view==='bookCheck'||view==='ports'||view==='trials'||view==='reef'||view==='fleet'||view==='invite'||view==='cup'||view==='market'||view==='podium'?Infinity:112:liteView&&!drag?48:32)))return;
  drawBudget(now);lastPaint=now;visibleRect=[...toWorld(0,0),...toWorld(cam.w,cam.h)];
  const t=motion?now/1000:0,{w,h,scale}=cam;
  if(sunStart===null)sunStart=t;const L=sunPosition(t);lastLight=L;clockPaint(L);sceneryTime=t;

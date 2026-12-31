@@ -10,7 +10,7 @@ const { chromium } = require("playwright"),
       ? { executablePath: process.env.PLAYWRIGHT_CHROMIUM_EXECUTABLE_PATH }
       : {},
   );
-  const dest = process.argv[2] || "public/index.html",
+  const dest = process.argv[2] || "public/harbor.html",
     url = dest.startsWith("http")
       ? dest
       : pathToFileURL(path.resolve(dest)).href;

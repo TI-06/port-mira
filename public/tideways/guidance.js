@@ -2,23 +2,20 @@
 
 // projects
 let planLine=null,panel=1,railOrigin=false;
-const covers=[null,panorama(1),panorama(2),panorama(3)],postcards=covers;
+// Keep the other two 900 × 480 panoramas out of memory until a course needs them.
+const covers=[],postcards=covers;
+for(const i of [1,2,3])Object.defineProperty(covers,i,{configurable:true,get(){
+ const picture=panorama(i);
+ Object.defineProperty(covers,i,{value:picture});
+ return picture
+}});
 const playTitles=['無人島','海岸鉄道','群島交易','共和国議会','白浜の街'],english=['SANDBOX','RAILWAY','TRADE WINDS','ASSEMBLY'];
 const learnTitles=['','鉄道を敷く','航路を結ぶ','公約を選ぶ'];
 const captions=['','漁港、採石場、宿。どの渋滞から解消する？','荷物を今売るか、貯めて離島に届けるか。','半年後の採決で、3団体のうち2票を取ろう。'];
-function returnLink(){
- return location.protocol==='file:'?'':'<a class="toPort" href="/">‹　港から育つ島に戻る</a>'
-}
-function choose(live=false){
+function choose(){
  if(showcase)endSample();if(wideView)wide(false);
  if(practice)leavePractice();
- hideAdvice();
- let choices=[1,2,3].map(i=>{
-  let state=i===slot?s:load(i), label=protectedSlots.has(i)?'記録を保護中':get(i)&&(state.ways.age>0||state.cash!==1500)?'続きから　'+month(state.t):learnTitles[i];
-  return btn('switch:'+i,'<span class="startCover" aria-hidden="true"></span><div class="introText"><small>0'+i+'　'+english[i]+'</small><h2>'+playTitles[i]+'</h2><div>'+captions[i]+'</div><b>'+label+ic('go')+'</b></div>','postcard')
- }).join('');
- modal('choose','港町の分岐点','<div class="introHead"><div class="eyebrow">PORT MIRA　 /　 群島編</div><h2>澪の共和国</h2><p>同じ港町を、違う未来へ。<br class="narrow">島ごとに自動保存します。</p></div><div class="covers">'+choices+'</div><div class="startRow">'+btn('switch:0',ic('map')+(load(0).ways.age?'無人島の続きから':'無人島から自由に造る'),'soft')+(get(4)!==null?btn('switch:4',ic('map')+'白浜の街の続き','sampleStart'):btn('sample',ic('eye')+'発展した街を見る','sampleStart'))+btn('cupSample',cupIcon()+'群島杯を試す','cupDemo')+btn('practice:0',shieldIcon()+'危機ガイドを試す','lessonStart')+btn('slots','成績と保存枠','hollow')+btn('help','遊び方','hollow')+'</div>'+returnLink()+(protectedSlots.size?note('読み込めない枠は上書きしません。他の島は遊べます。',true):'')+(persistent?'':note('この環境では閉じるとセーブは失われます。',true)));
- content.querySelectorAll('.startCover').forEach((e,i)=>e.replaceWith(covers[i+1]))
+ hideAdvice();speed(0);welcome()
 }
 function waysMenu(i=panel){
  if(i===1)railPanel();if(i===2)seaPanel();if(i===3)housePanel();
@@ -124,21 +121,27 @@ function compare(){
 }
 function savedCities(){
  if(practice){showAdvice();return}
- modal('slots','成績と保存枠',compare()+(get(4)!==null?[4,1,2,3,0]:[1,2,3,0]).map(i=>{
-  let a=i===slot?s:load(i);
-  return card((protectedSlots.has(i)?note('元の記録を保護中です。変更は保存されません。',true):'')+sub(playTitles[i],i===slot?pill('選択中'):btn('switch:'+i,'この島へ','go'))+fact(month(a.t),fmt(a.cash)+'万円')+fact('水産 ／ 鉱工 ／ 観光',a.sent.join(' ／ '))+
-   (i===slot?'<div class="flex">'+btn('reset','この枠を最初から','hollow')+'</div>':''),slot===i)
- }).join('')+note(persistent?'群島編の記録は、このブラウザの中に保存されます。以前の港町とは別の島です。':'閉じると記録を失います。',!persistent)+liteButton()+btn('motion',motion?'アニメを止める':'アニメを動かす','soft block')+btn('choose','スタート画面へ','hollow block'))
+ const locked=!persistent||protectedSlots.has(slot);
+ const summary=card(sub(playTitles[slot],pill('プレイ中'))+fact(month(s.t),fmt(s.cash)+'万円')+
+  fact('水産 ／ 鉱工 ／ 観光',s.sent.join(' ／ '))+
+  (locked?note('自動セーブが停止しています。',true):''),true);
+ modal('slots','島の設定と成績',summary+
+  btn('books',bookIcon()+'セーブ・ロード','go block')+
+  fold('港町の3コースを比べる',compare())+
+  '<div class="slotOptions">'+liteButton()+btn('motion',motion?'アニメを止める':'アニメを動かす','soft block')+
+  btn('choose','モード選択へ','hollow block')+
+  btn('reset','この島を最初からやり直す','hollow block',locked)+'</div>')
 }
 function liteButton(){
  return btn('lite',liteView?'軽量表示中　自動に戻す':'動きが重いときは軽量表示へ','soft block')
 }
 function instructions(){
- modal('help','港町の分岐点',para('3年目の同じ港町から、別々の枠で実験できます。どの街でも鉄道・航路・議会を自由に組み合わせられます。')+liteButton()+
+ modal('help','群島編の遊び方',para('無人島、港町、白浜の街。どこから始めても、建設・鉄道・交易・議会・沖合開発を楽しめます。')+liteButton()+
+  sub('セーブ・ロード')+para('島ごとに、このブラウザに自動保存します。「セーブ」で好きな時点を3つまで残せます。')+btn('books',bookIcon()+'セーブ・ロード','soft block')+
   sub('沖合開発')+para('海の「＋」を選び、施設を建設。隣同士で港に特典がつきます。寄港条件を満たすと、船と特典が手に入ります。')+(m.has?btn('reef','沖合へ','go block'):'')+
   sub('群島杯')+para('トロフィーから参加。船便を選び、★の得点が高い月に「今月で勝負」を押そう。島に戻って建設もできます。')+(m.has?btn('cup',cupIcon()+'群島杯を見る','go block'):'')+
   sub('街の暮らしと再開発')+para('朝・昼・夕・夜は、月を止めても約80秒で一巡します。地図の時刻と人口から街の出来事へ。建物や道路を押すと発展の条件、改修、建て替えを確認できます。地図右下の目の印で街を広く眺められます。')+
-  sub('島の育て方')+para('画面下の「ヒント」から今の島に合う次の一手を見られます。地図の候補は「×」で消せます。')+btn('growth',lightbulb()+'ヒントを見る','soft block')+
+  sub('島の育て方')+para('「ヒント」から今の島に合う次の一手を見られます。地図の候補は「×」で消せます。')+btn('growth',lightbulb()+'ヒントを見る','soft block')+
   sub('危機ガイド')+para('盾のボタンから、今月を含めた3か月の見通しと対策を確認できます。自動進行中も時間は流れ、対策を選んだときだけ反映します。')+btn('advice',shieldIcon()+'危機ガイドを開く','soft block')+
   hero('rail','海岸鉄道','赤い道は混雑中です。「鉄道」から経路を選び、着工前の収支を比べましょう。')+
   hero('port','群島交易','倉庫に先に積むか、余った荷だけ回すか。定期便は設定後に自動運航します。')+
@@ -148,7 +151,7 @@ function instructions(){
   sub('建設と時間')+para('施設を選び、マップをタップして配置します。長押しで完成後の見込みを表示。指を滑らせて離すと建設、海へ動かすと取り消せます。道路は1区画ずつ、またはなぞって敷設。建物の隣を縦横の道路で港につなぎます。地図の＋−やピンチで拡縮。建物を押すと修理や撤去ができます。')+
   para('建設や契約で月は進みません。「翌月」か自動進行で実績が確定します。同じ月なら元に戻せます。画面上の資金で整備の自動化、島名で保存枠の切替、記録で成績の比較ができます。')+
   sub('無人島から')+para('まず海岸の金色の点に貿易港を置きます。漁港・採石場・海辺の宿から産業を選び、道路で港につないでください。')+
-  btn('choose','遊び方を選ぶ','go block')+btn('close','島に戻る','soft block'))
+  btn('choose','モード選択へ','go block')+btn('close','島に戻る','soft block'))
 }
 
 // forecast
@@ -991,12 +994,7 @@ function keepHarbour(){
  if(!persistent||get(4)!==null){
   modal('harbourBusy','保存枠を確認',note(persistent?'白浜の街はすでに保存されています。スタート画面から続けられます。':'このブラウザでは保存できません。',true)+btn('close','見本に戻る','soft block'));return
  }
- const raw=JSON.stringify(s);
- try{
-  if(localStorage.getItem(key+'4')!==null)throw Error();
-  localStorage.setItem(key+'4',raw);
-  if(localStorage.getItem(key+'4')!==raw)throw Error()
- }catch{
+ if(!bookWrite('4',null,JSON.stringify(s))){
   modal('harbourBusy','保存を確認できません',note('空き容量と他のタブを確認してください。この見本は開いたままです。',true)+btn('close','見本に戻る','soft block'));return
  }
  const oldCamera={z:cam.z,x:cam.x,y:cam.y},oldPanel=panel;

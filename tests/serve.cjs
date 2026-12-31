@@ -28,6 +28,7 @@ http
       r.end();
       return;
     }
+    if (name === "/harbor") name = "/harbor.html";
     if (name.endsWith("/")) name += "index.html";
     if (!/^\/((?:classic|tideways)\/)?[\w-]+\.(webp|css|js|html)$/.test(name)) {
       r.writeHead(404);

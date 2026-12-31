@@ -11,7 +11,7 @@ const a = Object.fromEntries(
       "data:image/webp;base64," + fs.readFileSync(f).toString("base64"),
     ]),
 );
-let html = text("index.html")
+let html = text("harbor.html")
   .replace(
     /<link rel="stylesheet" href="\.\/style\.css(?:\?v=[\d.]+)?">/,
     () => "<style>" + text("style.css") + "</style>",
