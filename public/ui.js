@@ -1988,7 +1988,7 @@
         "　／　独立までの半年　›</a>";
     modal(
       "澪の共和国",
-      `<p>港から育つ島　／　v0.7.1</p>${!local && location.protocol !== "file:" ? '<a class="list" href="/tideways/"><b>群島編で遊ぶ　›</b><small>鉄道・航路・群島杯。今の島はここに残ります。</small></a>' : ""}${sample ? panelBtn("return", "自分の島へ戻る") : ""}${panelBtn("guide", "遊び方", "建設、月の進め方、財政再建")}${panelBtn("samples", "街の見本", "移住の相談、人口145人の壁、夏祭り、台風")}${panelBtn("lab", "演出を確認", "船、飛行機、街の人、車、雨、花火")}${panelBtn("eco", eco ? "演出を動かす" : "演出を止めて省電力にする")}${panelBtn("saveMenu", "セーブデータの管理", "手元のファイルに保存・復元")}${old}${panelBtn("reset", sample ? "見本を最初から試す" : "無人島からやり直す")}`,
+      `<p>港から育つ島　／　v0.8.0</p>${!local && location.protocol !== "file:" ? '<a class="list" href="/tideways/"><b>群島編で遊ぶ　›</b><small>鉄道・航路・群島杯。今の島はここに残ります。</small></a>' : ""}${sample ? panelBtn("return", "自分の島へ戻る") : ""}${panelBtn("guide", "遊び方", "建設、月の進め方、財政再建")}${panelBtn("samples", "街の見本", "移住の相談、人口145人の壁、夏祭り、台風")}${panelBtn("lab", "演出を確認", "船、飛行機、街の人、車、雨、花火")}${panelBtn("eco", eco ? "演出を動かす" : "演出を止めて省電力にする")}${panelBtn("saveMenu", "セーブデータの管理", "手元のファイルに保存・復元")}${old}${panelBtn("reset", sample ? "見本を最初から試す" : "無人島からやり直す")}`,
     );
   }
   function guide() {

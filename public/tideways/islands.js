@@ -630,7 +630,7 @@ function welcome(){
  ];
  const lead=recent?'つづきから　'+recent.title:'無人島から始める';
  let html='<div class="opening"><div class="islandView"><div class="islandTitle">'+sailMark+'<div><div>PORT MIRA</div><h1>澪の共和国</h1></div></div>'+
- '<div class="chapter">群島編<span>v0.7.1</span></div><span class="flock" aria-hidden="true"><i></i><i></i><i></i></span></div>';
+ '<div class="chapter">群島編<span>v0.8.0</span></div><span class="flock" aria-hidden="true"><i></i><i></i><i></i></span></div>';
  html+='<div class="voyageMenu"><div class="modeHead"><b>'+(recent?'前回の島':'スタート')+'</b><small>'+(!persistent?'この端末では保存できません':bookIcon()+' 自動セーブ')+'</small></div>'+
  btn('switch:'+first.i,ic(recent?'play':'map')+'<span><b>'+lead+'</b><small>'+(recent?journeySummary(recent.state):first.bad?'保存データを保護中':'海岸に港を建てて、自分だけの島へ')+'</small></span>'+ic('go'),'setSail',first.bad)+
  '<div class="modeCards">'+paths.join('')+'</div>'+
@@ -832,6 +832,8 @@ function readTown(v){
    if(!arrays.every(Array.isArray)||!Number.isSafeInteger(a.t)||a.t<0||!Number.isFinite(a.cash)||!a.wear||
     !Object.keys(a.b).every(i=>plots.includes(+i)&&Object.hasOwn(defs,a.b[i])))throw Error();
    if(a.reef!=null&&!validReef(a.reef))throw Error();
+   if(a.pact!=null&&!validPartnership(a.pact))throw Error();
+   if(a.city?.traditions!=null&&!Object.entries(a.city.traditions).every(([n,p])=>/^[0-7]$/.test(n)&&(p===0||p===1)))throw Error();
    if(a.cup&&(!Array.isArray(a.cup.history)||!Array.isArray(a.cup.best)||!Array.isArray(a.cup.wins)))throw Error();
    const info=inspect(a);if(a.cup?.race)cupForecast(a,info);return a
   }catch{}
@@ -897,6 +899,9 @@ function advance(){
  let opening=!lit&&s.ways.festival;
  if(opening&&tool==='see'){night=true;nightPin=performance.now()+8300}
  undo=[];refresh(false);
+ if(!dlg.open&&s.city?.episode?.hosted&&s.city.episode.left===12){
+  const e=s.city.episode;say('住民主催　'+stories[e.n].results[e.out][0]);return
+ }
  const result=s.cup?.history[0];
  if(result&&s.t===result.quarter*3+3&&!dlg.open){say('群島杯「'+result.name+'」 '+result.rank+'位　'+(result.rank===1?'港に優勝旗が届きました！':'結果はカップのボタンから'));return}
  if(s.reef?.last?.length&&!dlg.open){say('沖合　'+s.reef.last.map(i=>reefLinks[i].ship).join('・')+'が新しい印を獲得！');return}
@@ -968,6 +973,7 @@ function side(){
  updateBar('actions',btn('growth',lightbulb()+'ヒント','getHint')+btn('trade',ic('trade')+'取引')+btn('policy',ic('policy')+'政策')+btn('lab',ic('lab')+'研究',labs.some((l,i)=>l[1]<=s.rp&&!s.tech.includes(i))?'dot':'')+btn('journal',ic('book')+'記録')+btn('books',bookIcon()+(showcase?'見本':practice?'練習':'セーブ'),'saveTab',!!practice));
 }
 function dock(){
+ gridHints=sightSpots(tool);
  let d=defs[tool],tray=$('tray');
  $('deck').innerHTML='<b>'+(d?d[0]+'　'+d[1]+'万':'調べる')+'</b><span>'+toolSuffix(tool)+'</span>'+btn('catalog','建設一覧 '+ic('more'));
  if(!tray.children.length){tray.innerHTML=tools.map(k=>btn('tool:'+k,(k==='see'?ic('eye'):pic(k))+'<span>'+(k==='see'?'調査':defs[k][0])+'</span><small>'+(k==='see'?'撤去':defs[k][1]+'万')+'</small>','build')).join('');showArt(tray)}
@@ -989,7 +995,8 @@ function inspectTile(i){
  let placeType=fish.includes(i)?'好漁場':sand.includes(i)?'白砂の浜':quartz.includes(i)?'石英の産地':coast(i)?'海岸':'内陸';
  if(!p){modal('tile',placeType+'　'+coord(i),para('建てたい施設を選択後、地図の区画を押すと建設します。')+tools.slice(1).filter(k=>!allowed(k,i,s)).map(k=>btn('tool:'+k,defs[k][0]+' '+defs[k][1]+'万','soft')).join(' '));return}
  let test=structuredClone(s);loseLot(test,i);delete test.b[i];let forecast=inspect(test),lost=m.connected.size-forecast.connected.size-1;
- modal('tile',p[0]+'　'+coord(i),'<div class="landmark">'+parcelPic(i)+'<div>'+pill(m.connected.has(i)?'港に接続':'未接続',!m.connected.has(i))+'<h3>'+placeType+'</h3><small>維持費 月'+p[2]+'万 ・ 傷み '+(s.wear[i]||0)+'％</small></div></div>'+parcelStatus(i)+fold('この施設の働き',para(p[5]))+
+ const localSite=m.places.list.find(v=>v.i===i||v.j===i);
+ modal('tile',p[0]+'　'+coord(i),'<div class="landmark">'+parcelPic(i)+'<div>'+pill(m.connected.has(i)?'港に接続':'未接続',!m.connected.has(i))+'<h3>'+placeType+'</h3><small>維持費 月'+p[2]+'万 ・ 傷み '+(s.wear[i]||0)+'％</small></div></div>'+(localSite?placeButton(localSite):'')+parcelStatus(i)+fold('この施設の働き',para(p[5]))+
  (s.wear[i]?btn('fix','修理する　'+(k==='road'?3:18)+'万円','soft block',s.cash<(k==='road'?3:18)):'')+
  fold('撤去を検討する',lotFor(s,i)?.work?para('再開発が終わると撤去できます。'):s.ways.lines.some(l=>l.path.includes(i))?para('路線で使う区画です。撤去する場合は、先に鉄道の画面で線路を撤去してください。'):
  note('撤去した場合　月の見込 '+sign(m.net)+' → '+sign(forecast.net)+'万円'+(lost>0?'<br>新たに未接続となる区画 '+lost+'件':''),lost>0)+
@@ -1057,14 +1064,21 @@ document.addEventListener('click',e=>{
 dlg.addEventListener('cancel',e=>{e.preventDefault();exitSheet()});
 dlg.addEventListener('close',()=>{if(!dlg.open)view='';lastPaint=0});
 dlg.addEventListener('click',e=>{if(e.target!==dlg)return;let r=dlg.getBoundingClientRect();if(e.clientX<r.left||e.clientX>r.right||e.clientY<r.top||e.clientY>r.bottom)exitSheet()});
+function celebratePlace(previous){
+ const first=m.places.list.find(v=>!previous.list.some(z=>z.p===v.p));
+ if(!first)return false;
+ if(!fx.some(v=>v.i===first.i))fx.push({i:first.i,time:performance.now()});
+ say('「'+sights[first.p].name+'」が誕生！　人口ボタンから名所へ');return true
+}
 function plot(i){
  if(planLine||wideView)return;
  if(!plots.includes(i)){say(rocks.includes(i)?'岩山の隣に採石場を建てられます':'島の上を選んでください');return}
  if(s.b[i]||tool==='see'){if(hotSite)clearMarker(true);inspectTile(i);return}
  let reason=allowed(tool,i,s);if(reason){say(reason);return}
- let before=m.net,k=tool;stash();place(s,k,i);if(hotSite&&k!=='road')clearMarker();fx.push({i,time:performance.now()});
+ let before=m.net,k=tool,previous=m.places;stash();place(s,k,i);if(hotSite&&k!=='road')clearMarker();fx.push({i,time:performance.now()});
  if(k==='port'&&m.ports.length===0)tool='road';
  refresh();
+ if(celebratePlace(previous))return;
  if(!m.connected.has(i))say('未接続です。隣まで道路を延ばしてください');
  else if(k==='port'){if(cam.scale<.58)focusTile(i);say('貿易港が開きました。船便は月'+m.slots+'枠です。')}
  else if(k!=='road')say(defs[k][0]+'　月の収支 '+sign(before)+' → '+sign(m.net)+'万円')
@@ -1086,6 +1100,8 @@ const pointers=new Map();
 let pinch=null,roadPreview=[];
 function eventPos(e){let rect=canvas.getBoundingClientRect();return [e.clientX-rect.left,e.clientY-rect.top]}
 function pinchInfo(){let [[x,y],[a,b]]=[...pointers.values()];return {d:Math.hypot(x-a,y-b)||1,x:(x+a)/2,y:(y+b)/2}}
+// A successful pointerup can reveal a button under the same finger.
+canvas.addEventListener('touchend',e=>{if(e.cancelable)e.preventDefault()},{passive:false});
 canvas.onpointerdown=e=>{
  if(!motion)lastPaint=0;
  if(e.button!==0)return;
@@ -1116,7 +1132,7 @@ function release(e){
   }else if(!drag.moved){if(e.pointerType==='touch'&&cam.scale<.59&&tool!=='port'&&plots.includes(drag.i)&&tool!=='see'&&!s.b[drag.i]){focusTile(drag.i);say('拡大しました。建設する区画をタップ。')}else if(!pickReef(drag.x,drag.y))plot(drag.i)}
   else if(drag.road){
    if(roadPreview.length&&roadPreview.length*defs.road[1]<=s.cash){
-    stash();roadPreview.forEach(i=>{place(s,'road',i);fx.push({i,time:performance.now()})});refresh()
+    const previous=m.places;stash();roadPreview.forEach(i=>{place(s,'road',i);fx.push({i,time:performance.now()})});refresh();celebratePlace(previous)
    }else say(roadPreview.length?'道路を敷く資金が足りません':'終点は建物のない土地を選んでください')
   }
  }

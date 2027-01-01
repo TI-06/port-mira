@@ -1220,3 +1220,41 @@ svg.okMark{width:14px;height:14px}
  #clock button{min-height:37px}
 }
 @media(max-width:380px) and (min-height:541px){#actions button{font-size:11.5px}}
+
+/* Island stamps and port offers */
+#content .sightStamps{display:grid;grid-template-columns:repeat(5,minmax(0,1fr));gap:6px}
+#content .sightStamp{display:block;min-width:0;text-align:center;padding:0 0 5px;background:#f1eddc;border:1px dashed #a3926f;border-radius:9px;color:#705d40;font-size:11px}
+#content .sightStamp canvas{display:block;width:100%;max-width:76px;margin:auto;filter:grayscale(.95) sepia(.35);opacity:.49}
+#content .sightStamp.found{color:#144a53;background:linear-gradient(#89d4e6,#fff3c7 75%);border:1px solid #daaa53;box-shadow:0 2px #c59749,inset 0 0 0 2px #fffbdf}
+#content .sightStamp.found canvas{opacity:1;filter:drop-shadow(0 1px 1px #57423744)}
+#content .sightStamp.chosen{outline:2px solid #037373;outline-offset:1px}
+#content .findHint{display:block;margin:9px 0;color:#516560}
+#content .siteHint,#content .offerPort{display:flex;align-items:center;gap:10px;text-align:left;justify-content:space-between;border-radius:11px}
+#content .siteHint{background:#e5eee0;padding:10px;margin:10px 0;flex-wrap:wrap}
+#content :is(.siteHint,.offerPort) small{display:block;font-size:12px;line-height:1.45}
+#content .portOffers{display:grid;gap:6px;margin:8px 0 0}
+#content .offerPort{background:#fffef8;border:1px solid #d5c7a6;padding:8px 10px;font-size:14px;color:#143e48;box-shadow:0 2px 1px #826d4024;min-height:68px}
+#content .offerPort.sworn{background:#e0f3e6;border-color:#108883;opacity:1}
+#content .offerPort .miniature{width:58px;height:51px;flex-shrink:0}
+#content .offerPort .miniature+span{flex:1}
+#content .offerPort em{display:inline-block;color:#85511a;font-size:10px;font-weight:700;font-style:normal;background:#ffe5a4;padding:1px 4px;border-radius:4px;margin-left:5px}
+#content .offerPort .burden{color:#9c4927}
+#content .quote{display:grid;text-align:center;flex-shrink:0;gap:4px;min-width:72px}
+#content .quote b{font-size:12px;color:white;background:#0c756c;padding:3px 6px;border-radius:6px}
+#content .sworn .quote b{color:#156459;background:transparent}
+#content .rescueDeck{background:#ffeabd;border:1px solid #e9bb67;border-radius:14px;padding:0 12px 12px;margin-bottom:12px}
+#content .rescueDeck .pair{margin-top:6px}
+#content .localParty{display:grid;gap:2px;background:#dcefe4;border-radius:11px;padding:10px 12px;font-size:13px;color:#155652}
+#content .localParty small{font-size:12px}
+#content .storyCard:not(:first-child){margin-top:12px}
+@media(max-width:450px){
+ #content .sightStamps{gap:4px}
+ #content .offerPort{gap:6px;font-size:13px;padding:7px}
+ #content .offerPort .miniature{width:39px;height:42px}
+ #content .offerPort small{font-size:11px}
+ #content .quote{min-width:60px}
+ #content .sightStamp{font-size:10px}
+ #content .offerPort em{font-size:10px;margin-left:2px;padding:1px 3px}
+}
+@media(max-width:355px){#content .offerPort .miniature{display:none}#content .sightStamps{gap:3px}}
+#content .quest .localDone{background:transparent;color:#126559;border-top:1px solid #13785555;border-radius:0;box-shadow:none}

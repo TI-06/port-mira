@@ -82,7 +82,7 @@ const stamp=(n,goal,tag)=>'<div class="stamp"><span>'+tag+'</span><b>'+n+' / '+g
 const stepBack=(a,t)=>btn(a,'‹　'+t,'hollow block');
 const autoName=()=>s.focus<0?'おまかせ':sectors[s.focus]+'優先';
 function boardSkin(name){
- const dep={ports:'map',trials:'flag',books:'book',bookCheck:'book',reef:'map',fleet:'flag',invite:'flag',market:'money',cup:'flag',podium:'flag',trade:'trade',bonds:'seal',offer:'seal',list:'book',policy:'policy',lab:'lab',budget:'money',rail:'map',sea:'map',house:'flag',journal:'book',catalog:'plus',town:'flag',tile:'eye',renew:'up',rebuild:'up',badge:'flag',aid:'money',tech:'lab',slots:'book',routeBill:'flag',help:'help',confirm:'help',price:'money'};
+ const dep={sights:'map',ports:'map',trials:'flag',books:'book',bookCheck:'book',reef:'map',fleet:'flag',invite:'flag',market:'money',cup:'flag',podium:'flag',trade:'trade',bonds:'seal',offer:'seal',list:'book',policy:'policy',lab:'lab',budget:'money',rail:'map',sea:'map',house:'flag',journal:'book',catalog:'plus',town:'flag',tile:'eye',renew:'up',rebuild:'up',badge:'flag',aid:'money',tech:'lab',slots:'book',routeBill:'flag',help:'help',confirm:'help',price:'money'};
  const on=dep[name];dlg.dataset.scene=name;dlg.classList.toggle('theatre',!!on);dlg.classList.toggle('still',!motion);
  const top=$('head').firstElementChild,em=top.querySelector('.eyebrow');
  if(!on){em.textContent='MIRA';return}
@@ -213,7 +213,7 @@ function discovery(k){
 }
 function budget(keep=false){
  const cost=m.worn.reduce((a,i)=>a+(s.b[i]==='road'?3:18),0);
- const rows=[['船便・水上機の売上',m.gross],['運賃',-m.shipping],['離島からの帰港',m.incomeTrade],['鉄道運賃',m.transit.toll],['鉄道維持・臨時輸送',-m.transit.cost],['航路補助',m.aid],['島の商店街',m.market.sales],['地区・催し',m.city.cash-m.market.sales-(m.reef?.bonus||0)],...(m.reef?[['沖合への寄港',m.reef.bonus],['沖合の維持',-m.reef.fee]]:[]),['島外の働き手への分配',-m.market.fee],['施設維持',-m.up+(m.reef?.fee||0)],['人手・電力・協定',-m.outsourcing],['整備の遅れ',-m.waste],['借入返済（残高 '+fmt(s.debt)+'万）',-m.bond],['島民配当',-m.dividend]];
+ const rows=[['船便・水上機の売上',m.gross],['運賃',-m.shipping],['離島からの帰港',m.incomeTrade],['鉄道運賃',m.transit.toll],['鉄道維持・臨時輸送',-m.transit.cost],['航路補助',m.aid],['島の商店街',m.market.sales],['地区・催し',m.city.cash-m.market.sales-(m.reef?.bonus||0)],...(m.reef?[['沖合への寄港',m.reef.bonus],['沖合の維持',-m.reef.fee]]:[]),['島外の働き手への分配',-m.market.fee],...(m.partner?.fee?[[names[s.pact.k]+'への送電料',-m.partner.fee]]:[]),['施設維持',-m.up+(m.reef?.fee||0)],['人手・電力・協定',-m.outsourcing],['整備の遅れ',-m.waste],['借入返済（残高 '+fmt(s.debt)+'万）',-m.bond],['島民配当',-m.dividend]];
  const gain=total(rows.map(r=>Math.max(0,r[1]))),pay=gain-m.net;
  let a=mural(2,'国庫',fmt(s.cash)+' 万円',s.debt?'借入 '+fmt(s.debt)+'万':s.last?'前月 '+sign(s.last.delta)+'万':'借入なし')+
  (s.debt>=1800?note('追加融資は停止中です。',true)+btn('aid','財政再建の条件を見る','key block'):'')+
@@ -318,23 +318,26 @@ function eventCard(e){
  let h='<div class="portImage"><canvas id="cityArt"></canvas><span>'+b.tag+' ・ '+coord(e.i)+'</span></div>'+
  sub(title,pill(['相談','準備','開催'][e.part]+' 残り'+e.left+'か月'));
  if(e.part===0){
-  h+=(e.from?'<small>「'+e.from+'」からの続き</small>':'')+para(b.why)+
-  '<div class="questGoal">4か月のうち2か月達成で'+(e.n>=8?'港に名所が残る':'1年間の特典')+'</div>'+
+  const plan=localPlan(s,m,e);
+  h+=localHosting(e)+(e.from?'<small>「'+e.from+'」からの続き</small>':'')+para(b.why)+
+  '<div class="questGoal">'+(plan>=0?'2か月達成で':'4か月のうち2か月達成で')+(e.n>=8?'港に名所が残る':plan>=0?'1年間の特典':'1年間の特典。住民が覚えます')+'</div>'+
   '<div class="pair">'+b.paths.map(([n,cost,goal,ready],j)=>{
     const can=ready(s,m,e.i),win=b.results[j];
+    if(plan===j)return '<div class="tileChoice decision quest selected">'+picture(motifs[e.n][j])+'<strong>'+n+'</strong><small>'+goal+'</small><span class="state '+(can?'yes':'')+'">'+(can?'✓ 今月は達成見込':'まだ条件が不足')+'</span><span class="benefit">'+win[1]+'</span><span class="foot localDone">住民主催</span></div>';
     return btn('story:'+e.id+'.'+j,picture(motifs[e.n][j])+'<strong>'+n+'</strong><small>'+goal+'</small><span class="state '+(can?'yes':'')+'">'+(can?'✓ 今月は達成見込':'まだ条件が不足')+'</span><span class="benefit">'+win[1]+'</span><span class="foot">'+(s.cash>=cost?'始める　'+cost+'万':'あと '+(cost-s.cash)+'万')+'</span>','tileChoice decision quest',s.cash<cost||!m.connected.has(e.i))
-  }).join('')+'</div>'+fold('見守ったらどうなる？',para('費用なしで「'+b.results[2][0]+'」へ。5か月間、'+b.results[2][1]+'。条件がそろわなかった場合も同じ結果です。'))
+  }).join('')+'</div>'+fold('見守ったらどうなる？',para((plan>=0?'相談中に2か月達成すると住民が無料で開催。届かなければ':'')+'費用なしで「'+b.results[2][0]+'」へ。5か月間、'+b.results[2][1]+'。'))
  }else if(e.part===1){
   const p=b.paths[e.choice];
   h+=strip(motifs[e.n][e.choice],p[0],p[2])+stamp(Math.min(e.hits,2),2,'達成した月')+pill(p[3](s,m,e.i)?'今月は達成の見込み':'今月は条件が不足')+para('成功すると「'+b.results[e.choice][0]+'」　'+b.results[e.choice][1]);
- }else h+='<div class="calm">'+b.results[e.out][1]+(e.n>=8&&e.out!==2?' ・ 効果は永続':'')+'</div>'+bar(e.left,e.out===2?5:12);
+ }else h+='<div class="calm">'+(e.hosted?'住民主催 ・ ':e.n<8&&e.out!==2?'住民が覚えました ・ ':'')+b.results[e.out][1]+(e.n>=8&&e.out!==2?' ・ 効果は永続':'')+'</div>'+bar(e.left,e.out===2?5:12);
  return '<section class="storyCard">'+h+'</section>'
 }
 function townPanel(){
  const t=m.city,e=s.city?.episode;
  const list=m.ids.filter(i=>s.b[i]!=='road'||lotFor(s,i)?.work).sort((i,j)=>Number(!!lotFor(s,j)?.work)-Number(!!lotFor(s,i)?.work));
- let html=eventCard(e)+(!e?mural('home','島の人口',fmt(t.population)+'人','居住定員 '+fmt(t.beds)+'人'):'')+
+ let html=reliefCard()+placeButton()+eventCard(e)+(!e?mural('home','島の人口',fmt(t.population)+'人','居住定員 '+fmt(t.beds)+'人'):'')+
  (e?plates(['住民',fmt(t.population)+'人'],['居住定員',fmt(t.beds)+'人'],['工事中',t.worksites+'件']):'')+
+ btn('hosting','住民に催しを任せる　'+(s.city?.selfRun===false?'オフ':'オン'),'soft block')+
  marketLink()+btn('wide',ic('eye')+(wideView?'建設画面に戻る':'街を眺める'),'go block')+
  fold('街の様子　発展した街区 '+t.mature,fact('店と催しの売上',sign(t.cash)+'万')+fact('旅行客',m.ship[2]+'組')+fact('鉄道',m.transit.rides+'枠')+fact('工事中',t.worksites+'件')+para('働き口や緑が増えると人が移り住み、商店が開きます。朝夕は通勤、昼は観光でにぎわいます。港からの応援は人口に含みません。'))+
  (s.city?.landmarks?fold('港に残したもの',Object.entries(s.city.landmarks).map(([n,o])=>fact(stories[n].results[o][0],stories[n].results[o][1])).join('')):'')+
@@ -380,4 +383,89 @@ function renewalSheet(i){
  html+=keys.length?'<div class="renewGrid">'+keys.map(key=>btn('swapPlan:'+i+'.'+key,pic(key)+'<span>'+defs[key][0]+'<small>'+fmt(rebuildCost(s,i,key))+'万円</small></span>','rebuild')).join('')+'</div>':
  note(k==='port'&&m.ports.length<=1?'島に一つだけの貿易港は残します。':'鉄道路線に使う区画は、路線の撤去後に建て替えられます。');
  modal('renew','再開発　'+coord(i),html+stepBack('lot:'+i,'区画へ'))
+}
+
+// The map, town card and the partner offers use the same connected pairs.
+function placeButton(place){
+ const n=m.places.list.length,p=s.pact;
+ const title=place?sights[place.p].name:'名所と姉妹港';
+ const label=p?names[p.k]+' ・ '+pactStatus():!n?'近くに建てると育つ名所を探す':n+'か所発見　姉妹港の誘いが届きました';
+ return passBtn(place?'stamp:'+place.p:'sights','map',title,label)
+}
+function pactStatus(){
+ const p=s.pact;
+ return !m.partner?'休止中':p.left?reliefTeams[p.team]+' あと'+p.left+'か月':p.trust<6?'信頼 '+p.trust+'/6':reliefNeeded(s,m)?'救援を呼べます':'救援待機中'
+}
+function reliefCard(){
+ if(!reliefNeeded(s,m))return '';
+ return '<div class="rescueDeck">'+sub(names[s.pact.k]+'から救援の申し出',pill('今月から3か月'))+
+ '<small>信頼6を使う ・ 今月の見込 '+sign(m.net)+'万</small><div class="pair">'+reliefTeams.map((label,k)=>{
+  const forecast=inspect({...s,pact:{...s.pact,team:k,left:3,trust:0}});
+  return btn('rescue:'+k,picture(k?'wind':'port')+'<strong>'+label+'</strong><small>'+(k?'電力＋64・働き手＋40人<br>海の回復＋4':'船便＋3枠<br>台風の塩害を防ぐ')+'</small><b>'+coinVal(forecast.net)+'</b><span class="foot">呼ぶ</span>','tileChoice decision')
+ }).join('')+'</div></div>'
+}
+function pactOffer(k){
+ const active=s.pact?.k===k,terms=sisterTerms(m.places,k);
+ const delta=active?m:inspect({...s,pact:{k,trust:0,team:-1,left:0}});
+ const perks=['水産＋'+terms.fish+'万／箱 ・ 海＋3','電力＋54 ・ 研究＋2','船便＋2 ・ 需要＋2組 ・ 観光＋5万'][k];
+ const cost=['船便−1枠','月'+terms.fee+'万','海−'+(-terms.eco)][k];
+ const caption=active?'提携中':s.pact?'切替える':'提携する';
+ const body=picture(icons[k])+'<span><strong>'+names[k]+'</strong>'+(terms.special?'<em>名所特典</em>':'')+'<small>'+perks+'</small><small class="burden">'+cost+'</small></span>'+
+ '<span class="quote">'+coinVal(delta.net)+'<b>'+caption+'</b></span>';
+ return btn('ally:'+k,body,'offerPort'+(active?' sworn':''),active)
+}
+function sightsPanel(p=-1){
+ const list=m.places.list,n=list.length,chosen=list.find(v=>v.p===p),partner=s.pact;
+ let html=reliefCard()+sub('島の名所',pill(n+' / '+sights.length))+
+ '<div class="sightStamps">'+sights.map((v,j)=>{
+  const found=list.some(z=>z.p===j);
+  return btn('stamp:'+j,'<canvas width="184" height="198" aria-hidden="true"></canvas><b>'+['魚市場','観覧車','瑠璃の塔','気球港','花時計'][j]+'</b>','sightStamp'+(found?' found':'')+(p===j?' chosen':''),false,v.name+(found?'を見る':'の造り方'))
+ }).join('')+'</div>';
+ if(sights[p]){
+  const d=sights[p],k=!m.a[d.host].length?d.host:!m.a[d.nearby].length?d.nearby:d.host;
+  html+='<div class="siteHint"><span><strong>'+d.name+'</strong><small>'+defs[d.host][0]+' と '+defs[d.nearby][0]+' を2区画以内に</small></span>'+
+   (chosen?btn('visit:'+p,'見に行く','go'):btn('tool:'+k,defs[k][0]+'を選ぶ','soft'))+'</div>'
+ }else html+='<small class="findHint">'+(n?'絵を選んで名所へ。薄い絵で造り方をチェック。':'絵を選ぶと、どの建物を近くに置くか分かります。')+'</small>';
+ if(n){
+  html+=sub(partner?names[partner.k]+'と提携中':'姉妹港をひとつ選ぶ',pill('今月 '+sign(m.net)+'万'));
+  if(partner)html+=stamp(partner.trust,6,partner.left||partner.trust===6?pactStatus():'救援まであと'+(6-partner.trust)+'か月');
+  html+='<div class="portOffers">'+sisterPorts.map((v,k)=>pactOffer(k)).join('')+'</div>'+
+   '<small class="findHint">金額は提携後の月の見込。'+(partner?'切替・解消で信頼と救援はリセット。':'6か月続けると、ピンチに救援を呼べます。')+'</small>'
+ }else if(partner)html+=note('名所が消えたため、'+names[partner.k]+'との提携は休止中。名所が戻ると再開します。');
+ if(partner)html+=btn('ally:-1','提携を解消する','hollow block');
+ html+=fold('名所と姉妹港のきまり',para('どちらの建物も貿易港か、港につながる道路に接すること。距離は縦横で数えます。同じ名所は島にひとつ。')+
+  fact('魚市場','ノト港の水産単価 さらに＋3万')+fact('瑠璃の塔・気球港','ソラ連邦の送電料が半額')+fact('観覧車・花時計','リーフ諸島の海への負担が半分')+
+  para('提携中は毎月、信頼＋1。6で台風、積み残し、赤字、人手・電力不足、海が70％未満のとき、どちらかの救援を選べます。救援中は信頼が増えません。名所がゼロになると費用も効果も休止します。'))+
+  stepBack('town','街の暮らし');
+ modal('sights','名所と姉妹港',html,true);
+ content.querySelectorAll('.sightStamp canvas').forEach(stampArt)
+}
+function localHosting(e){
+ const n=localPlan(s,m,e);
+ if(n<0)return '';
+ const b=stories[e.n];
+ return '<div class="localParty"><b>住民が準備中　国費 0万</b><span>'+b.paths[n][0]+'　'+(e.progress||0)+'/2か月</span><small>相談中に2か月達成で開催。別案は国費で4か月準備。</small></div>'
+}
+function sightAction(f,id){
+ const k=Number(id);
+ if(f==='sights'||f==='stamp'){sightsPanel(f==='stamp'?k:-1);return true}
+ if(f==='visit'){
+  const z=m.places.list.find(v=>v.p===k);
+  if(z)visitSight(z);
+  return true
+ }
+ if(!['ally','rescue','hosting'].includes(f))return false;
+ stash();
+ if(f==='hosting'){
+  const city=townLedger(s);
+  city.selfRun=city.selfRun===false;
+  if(city.episode?.part===0){delete city.episode.progress;delete city.episode.local}
+  refresh(false);townPanel();return true
+ }
+ if(!(f==='ally'?signPort(s,k,m):requestRelief(s,k,m))){
+  undo.pop();sightsPanel();return true
+ }
+ refresh(false);
+ if(f==='ally'){sightsPanel();return true}
+ closeModal();say(names[s.pact.k]+'の'+reliefTeams[k]+'が到着！　3か月間応援します');return true
 }

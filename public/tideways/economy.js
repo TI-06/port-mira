@@ -214,29 +214,122 @@ function log(s,body){s.news.unshift([s.t,body]);s.news.length=Math.min(s.news.le
 const zones=['春','夏','秋','冬'];
 function weather(t){
  let mon=t%12,yr=Math.floor(t/12);
- if(seasonStorm(t))return ['台風','船便を減らして運行中。海岸の設備に塩害'];
+ if(seasonStorm(t))return ['台風','海が荒れています。船便と沿岸の備えを確認しましょう'];
  if(mon===5&&yr%2===0)return ['長雨','今月の宿泊需要は2組減少'];
  if(mon===9&&yr%3===0)return ['工芸市','鉱工の単価＋10万円、需要＋3箱'];
  if(mon===3&&yr%3===2)return ['船旅ブーム','観光需要＋4組、単価＋8万円'];
  if(mon===0&&yr%3===1)return ['豊漁','今月は漁港ごとに＋1箱'];
  return [mon<2||mon===11?'冬晴れ':mon<5?'春風':mon<8?'夏空':'秋晴れ','']
 }
+// Scenic pairs are derived from the port network. One landmark per type, no saved tile ids.
+const sights=[
+ {name:'潮風の魚市場',host:'can',nearby:'boat',story:0},
+ {name:'夕凪の観覧車',host:'park',nearby:'inn',story:1},
+ {name:'瑠璃の塔',host:'kiln',nearby:'mine',story:2},
+ {name:'風待ちの気球港',host:'lab',nearby:'wind'},
+ {name:'花時計広場',host:'home',nearby:'park',story:3}
+];
+function islandPlaces(a){
+ const atLot={},list=[];
+ for(let p=0;p<sights.length;p++){
+  const {host,nearby}=sights[p];
+  for(const i of a[host]){
+   const j=a[nearby].find(v=>dist(i,v)<=2);
+   if(j===undefined)continue;
+   atLot[i]=p;list.push({p,i,j});break
+  }
+ }
+ return {list,atLot}
+}
+
+// A sister port needs six months of actual cooperation to send one relief mission.
+const sisterPorts=[
+ {trade:'共同漁場',sites:[0]},
+ {trade:'海底送電線',sites:[2,3]},
+ {trade:'大陸周遊便',sites:[1,4]}
+];
+const reliefTeams=['護衛船団','復旧隊'];
+function validPartnership(p){
+ return Number.isInteger(p.k)&&p.k>=0&&p.k<sisterPorts.length&&
+  Number.isInteger(p.trust)&&p.trust>=0&&p.trust<=6&&Number.isInteger(p.left)&&p.left>=0&&p.left<=3&&
+  (p.left?p.trust===0&&(p.team===0||p.team===1):p.team===-1)
+}
+function sisterTerms(places,k){
+ const special=places.list.some(v=>sisterPorts[k].sites.includes(v.p));
+ const offer={special,slots:0,eco:0,energy:0,fee:0,fish:0,fare:0,demand:0,rp:0};
+ if(k===0)Object.assign(offer,{slots:-1,eco:3,fish:special?9:6});
+ if(k===1)Object.assign(offer,{energy:54,rp:2,fee:special?9:18});
+ if(k===2)Object.assign(offer,{slots:2,eco:special?-2:-4,fare:5,demand:2});
+ return offer
+}
+function sisterEffects(s,places){
+ if(!s.pact||!places.list.length)return null;
+ const {k,team}=s.pact,r=sisterTerms(places,k);
+ r.crew=0;r.escort=team===0;
+ if(r.escort)r.slots+=3;
+ if(team===1){r.crew=40;r.energy+=64;r.eco+=4}
+ return r
+}
+function signPort(s,k,m=inspect(s)){
+ if(!Number.isInteger(k)||k< -1||k>=sisterPorts.length||k===s.pact?.k)return false;
+ if(k===-1){
+  if(!s.pact)return false;
+  historyLine(s,names[s.pact.k]+'との提携を終了。');delete s.pact;return true
+ }
+ if(!m.places.list.length)return false;
+ s.pact={k,trust:0,left:0,team:-1};
+ historyLine(s,names[k]+'と姉妹港に。「'+sisterPorts[k].trade+'」が始まりました。');return true
+}
+function reliefNeeded(s,m){
+ return !!m.partner&&s.pact.trust===6&&(m.rough||m.staff>0||m.fuel>0||m.net<0||s.eco<70||
+  m.ship.some((n,k)=>n<Math.min(m.made[k],m.want[k])))
+}
+function requestRelief(s,team,m=inspect(s)){
+ if((team!==0&&team!==1)||!reliefNeeded(s,m)||s.pact.trust!==6)return false;
+ Object.assign(s.pact,{team,trust:0,left:3});
+ historyLine(s,names[s.pact.k]+'の'+reliefTeams[team]+'が到着。今月から3か月間の応援です。');return true
+}
+function sisterMonth(s,m){
+ if(!m.partner)return;
+ const p=s.pact;
+ if(p.left){
+  if(!--p.left)p.team=-1
+ }else p.trust=Math.min(6,p.trust+1)
+}
+
+// Residents host a local tradition if the island still meets its real conditions.
+// Capital projects (8+) always require a player decision.
+function localPlan(s,m,e){
+ if(!e||e.n>=8||e.part!==0||!m.city.population||s.city?.selfRun===false)return -1;
+ const known=s.city?.traditions?.[e.n];
+ if(known===0||known===1)return known;
+ const site=m.places.list.find(v=>sights[v.p].story===e.n&&(v.i===e.i||v.j===e.i));
+ return site?0:-1
+}
+function followTradition(s,m,e){
+ const choice=localPlan(s,m,e);
+ if(choice<0){delete e.local;delete e.progress;return}
+ if(e.local!==choice){e.local=choice;e.progress=0}
+ if(stories[e.n].paths[choice][3]({...s,eco:m.oceanBefore},m,e.i))e.progress=Math.min(2,e.progress+1)
+}
+
 function inspect(s){
  let w=s.ways,council=k=>w.built.includes(k),b=s.b,ids=Object.keys(b).map(Number),ports=ids.filter(i=>b[i]==='port'),connected=new Set(ports),parent={},roads=[...ports];
  for(let i of roads)for(let j of adj(i))if(b[j]&&!connected.has(j)){connected.add(j);parent[j]=i;if(b[j]==='road')roads.push(j)}
  let a={},up=0,hands=0,need=0,tech=i=>s.tech.includes(i);
  for(let k in defs)a[k]=[];
  for(let i of ids){let k=b[i],d=defs[k];up+=d[2];if(!connected.has(i))continue;a[k].push(i);hands+=d[3];need+=k==='kiln'&&tech(2)?10:d[4]}
+ const places=islandPlaces(a),partner=sisterEffects(s,places);
  const city=districtEffects(s,a),reef=s.reef&&ports.length?reefEffects(s,city):null;
  if(reef)up+=reef.fee;
  hands+=city.work;need+=city.load;
  const n=k=>a[k].length, has=n('port')>0,auto=s.auto,actor=i=>near(city.green,i,2);
  let craft=a.kiln.filter(()=>!tech(2)).concat(city.mines),
- labor=has?52+city.crew+a.home.reduce((v,i)=>v+48+12*actor(i),0):0,
- power=has?40+city.energy+a.wind.reduce((v,i)=>v+(coast(i)?42:26)+(tech(3)?22:0),0)+(s.policy===3?65:0)+(w.battery?30:0)+Number(council(2))*n("wind")*12:0;
+ labor=has?52+city.crew+(partner?.crew||0)+a.home.reduce((v,i)=>v+48+12*actor(i),0):0,
+ power=has?40+city.energy+(partner?.energy||0)+a.wind.reduce((v,i)=>v+(coast(i)?42:26)+(tech(3)?22:0),0)+(s.policy===3?65:0)+(w.battery?30:0)+Number(council(2))*n("wind")*12:0;
  const [wx,remark]=weather(s.t),rough=wx==='台風',good=s.eco>=70,low=s.eco<40;
  const farms=s.wins[0]>0&&a.boat.some(actor),freight=s.wins[1]>0&&n("mine")>0&&a.kiln.some(i=>near(ports,i,3)),flights=s.wins[2]>0&&a.inn.some(i=>sand.includes(i)&&actor(i))&&!rough;
- const slots=has?Math.max(0,Math.min(16,city.slots+2+2*n('port')+3*n('pier')+2*freight+2*council(0))+(reef?.extra||0)-(s.policy===3?1:0)-(rough?Math.max(0,2-Number(tech(3))-Number(w.deliveries[2]>0)):0)):0;
+ const slots=has?Math.max(0,Math.min(16,city.slots+2+2*n('port')+3*n('pier')+2*freight+2*council(0))+(reef?.extra||0)+(partner?.slots||0)-(s.policy===3?1:0)-(rough?Math.max(0,2-Number(tech(3))-Number(w.deliveries[2]>0)):0)):0;
  const rawFish=city.fish+a.boat.reduce((v,i)=>v+(fish.includes(i)?4:2)+(wx==='豊漁'?1:0),0);
  let catchN=Math.min(s.policy===1?2:99,Math.floor(rawFish*(good?1:low?.3:.65)));
  let dirty=a.inn.filter(i=>near(craft,i,3)).length;
@@ -247,9 +340,10 @@ function inspect(s){
  let price=[10+[3,-1,1,0][wave]+tariff,8+[0,2,-1,3][wave]+tariff+(wx==='工芸市'?10:0),
   21+city.fare+Number(council(1))*4+(season>=5&&season<=7?7:0)+(s.policy===1?5:0)+(good?2:low?-6:0)+(wx==='船旅ブーム'?8:0)+(n('tower')&&fine[1]?8:0)];
  let bonus=[14,(tech(2)?34:29)+(reef?.links.has(3)?10:0),0];
+ if(partner){price[0]+=partner.fish;price[2]+=partner.fare}
  if(reef?.flag===5)price[0]+=8;
  if(reef?.flag===3)price[1]+=6;
- let want=[5+(year+1)%3,4+year%3+(wx==='工芸市'?3:0),Math.max(1,city.demand+(season>=5&&season<=7?7:4)+n('tower')*4-(s.policy===2?2:0)+(wx==='船旅ブーム'?4:wx==='長雨'?-2:0))];
+ let want=[5+(year+1)%3,4+year%3+(wx==='工芸市'?3:0),Math.max(1,city.demand+(partner?.demand||0)+(season>=5&&season<=7?7:4)+n('tower')*4-(s.policy===2?2:0)+(wx==='船旅ブーム'?4:wx==='長雨'?-2:0))];
  let order=[0,1,2],ship=[0,0,0],income=[0,0,0],capacity=slots;
  const premium=k=>s.deal?.k===k?6:0;
  for(let k of order){price[k]+=premium(k)+Math.floor(s.rep[k]/2);want[k]+=(premium(k)?3:0)+Math.floor(s.rep[k]/3)}
@@ -264,7 +358,7 @@ function inspect(s){
  if(w.mode===1)pack=freightPlan(s,has,output.map((v,k)=>v-ship[k]),true);
  let transit=resolveTraffic(s,a,parent,ship,pack,air,catchN,low,tech,city,craft);
  let incomeTrade=has&&w.seaTrip&&(!rough||w.deliveries[2])?harbours[w.seaTrip.k].cash:0;
- let gross=income.reduce((a,b)=>a+b,0),sum=ship.reduce((a,b)=>a+b,0),ecoChange=clamp(4+city.eco+Number(tech(4))+2*council(1)-Number(council(0))+(s.policy===1?3:0)-Math.ceil(Math.max(0,ship[0]+pack[0]-(farms?2:0))*(tech(1)?.8:1.6))-n('mine')-(tech(2)?0:n('kiln')*4),-14,7);
+ let gross=income.reduce((a,b)=>a+b,0),sum=ship.reduce((a,b)=>a+b,0),ecoChange=clamp(4+city.eco+(partner?.eco||0)+Number(tech(4))+2*council(1)-Number(council(0))+(s.policy===1?3:0)-Math.ceil(Math.max(0,ship[0]+pack[0]-(farms?2:0))*(tech(1)?.8:1.6))-n('mine')-(tech(2)?0:n('kiln')*4),-14,7);
  let staff=Math.max(0,hands-labor),fuel=Math.max(0,need-power);
  let support=clamp(Math.round(48+city.support+w.trust-Math.min(16,transit.jams*3)+s.eco*.34+Math.min(14,n('park')*4)+Math.min(6,sum)-n('mine')*3-(tech(2)?0:n('kiln')*4)-dirty*7-(s.policy===2?10:0)-Math.min(22,staff+fuel)),12,100);
  let aid=has?7:0,outsourcing=staff*2+fuel*2+(s.policy===3&&has?16:0);
@@ -273,14 +367,14 @@ function inspect(s){
  const market=localTrade(s,a,city,hands,labor,transit);
  if(reef)reefTrade(s,reef,ship[2],ship[1],clamp(s.eco+ecoChange,18,100),market.locals,power-need,market.customers);
  city.cash+=market.sales+(reef?.bonus||0);
- let rate=gross+city.cash+aid-up-outsourcing-waste-shipping+transit.net;
+ let rate=gross+city.cash+aid-up-outsourcing-waste-shipping+transit.net-(partner?.fee||0);
  market.fee=Math.round(Math.max(0,rate+incomeTrade)*market.share);
  rate-=market.fee;
  let balance=rate+incomeTrade;
  let bond=Math.min(s.debt,Math.max(0,Math.ceil(balance*.35)));
  let dividend=Math.min(Math.max(balance-bond,0),Math.round(Math.max(0,s.cash-4200)*.15));
- let net=balance-bond-dividend, rp=city.rp+(sum?1:0)+Number(sum>=6)+n('lab')*2+2*council(2);
- return {reef,market,city,craft,output,rate,transit,pack,incomeTrade,oceanBefore:s.eco,shipping,perks:[farms,freight,flights],air,a,parent,connected,ports,roads,ids,has,up,hands,labor,power,need,slots,made,fine,ship,price,income,gross,bonus,want,sum,ecoChange,net,rp,wx,remark,dirty,support,aid,staff,fuel,outsourcing,waste,worn,bond,dividend,capacity,rough};
+ let net=balance-bond-dividend, rp=city.rp+(partner?.rp||0)+(sum?1:0)+Number(sum>=6)+n('lab')*2+2*council(2);
+ return {places,partner,reef,market,city,craft,output,rate,transit,pack,incomeTrade,oceanBefore:s.eco,shipping,perks:[farms,freight,flights],air,a,parent,connected,ports,roads,ids,has,up,hands,labor,power,need,slots,made,fine,ship,price,income,gross,bonus,want,sum,ecoChange,net,rp,wx,remark:rough&&partner?.escort?'護衛船団が沿岸を保護中。台風による塩害はありません。':remark,dirty,support,aid,staff,fuel,outsourcing,waste,worn,bond,dividend,capacity,rough};
 }
 
 const total=a=>a.reduce((x,y)=>x+y,0);
@@ -305,7 +399,7 @@ function tick(s,m=inspect(s)){
  s.streak=m.support>=80&&s.eco>=85?(s.streak||0)+1:0;
  let cost=0;
  for(let i of m.ids){
-  let k=s.b[i];s.wear[i]=Math.min(100,(s.wear[i]||0)+(k==='road'?1:2)+(m.rough&&coast(i)?20:0));
+  let k=s.b[i];s.wear[i]=Math.min(100,(s.wear[i]||0)+(k==='road'?1:2)+(m.rough&&!m.partner?.escort&&coast(i)?20:0));
  }
  if(s.auto)for(let i of m.ids.filter(i=>s.wear[i]>=62).sort((i,j)=>s.wear[j]-s.wear[i])){
   let price=s.b[i]==='road'?3:18;
@@ -332,7 +426,7 @@ function tick(s,m=inspect(s)){
  if(s.t%12===6)log(s,'翌月は台風の予報。船便の割り当てと整備を確認できます。');
  if(s.cash<0){let credit=300-s.cash;s.debt+=credit;s.cash=300;log(s,'つなぎ融資'+credit+'万円。毎月の黒字の35％を返済に充てます。')}
  settleCup(s,m,end);
- waysMonth(s,m);cityMonth(s,m);reefMonth(s,m.reef);
+ waysMonth(s,m);cityMonth(s,m);reefMonth(s,m.reef);sisterMonth(s,m);
  if(s.ways.age===10&&m.market.away>0)log(s,'あと2か月で開拓支援が終了。住宅街に人が住むと島に残る利益が増えます。');
  if(s.ways.age===13&&m.market.away>0)log(s,'港の応援と利益を分けるようになりました。財政から分配額を確認できます。');
  s.last={delta:s.cash-pre,repair:cost,ship:m.ship,net:m.net,eco:s.eco};
@@ -884,6 +978,7 @@ const legacyFor=[8,9,9,8,10,10,10,10];
 function openStory(s,id,p){
  const e=s.city?.episode,b=stories[e?.n]?.paths[p];
  if(!e||e.id!==id||e.part!==0||!b||s.cash<b[1]||!inspect(s).connected.has(e.i))return false;
+ delete e.local;delete e.progress;
  s.cash-=b[1];e.part=1;e.choice=p;e.left=4;e.hits=0;
  historyLine(s,stories[e.n].title+'　'+b[0]+'準備に着手。');return true
 }
@@ -894,6 +989,7 @@ function districtStory(s,m){
    historyLine(s,stories[e.n].title+'　港との接続が途切れ、催しは終了しました。');city.episode=null;city.next=s.t+2;return
   }
   const b=stories[e.n];
+  if(e.part===0&&e.n<8)followTradition(s,m,e);
   if(e.part===1&&b.paths[e.choice][3]({...s,eco:m.oceanBefore},m,e.i))e.hits++;
   if(--e.left>0)return;
   if(e.part===2){
@@ -902,13 +998,18 @@ function districtStory(s,m){
    if(e.out!==2&&link!=null&&city.landmarks?.[link]==null)city.invite={n:link,from:b.title};
    return
   }
-  e.out=e.part===1&&e.hits>=2?e.choice:2;
+  e.out=e.part===1&&e.hits>=2?e.choice:e.part===0&&e.n<8&&e.progress>=2&&(e.local===0||e.local===1)?e.local:2;
+  if(e.n<8&&e.out!==2){
+   if(e.part===1)(city.traditions??={})[e.n]=e.choice;
+   else e.hosted=true
+  }
+  delete e.progress;delete e.local;
   e.part=2;e.left=e.out===2?5:12;
   if(e.n>=8&&e.out!==2){
    (city.landmarks??={})[e.n]=e.out;
    historyLine(s,b.results[e.out][0]+'が完成。これからも島に残ります。');return
   }
-  historyLine(s,coord(e.i)+'　'+b.results[e.out][0]+'。'+(e.choice!=null&&e.out===2?'条件に届かず、島の人たちが引き継ぎました。':'')+'期間は'+e.left+'か月。');
+  historyLine(s,coord(e.i)+'　'+(e.hosted?'住民主催・':'')+b.results[e.out][0]+'。'+(e.choice!=null&&e.out===2?'条件に届かず、島の人たちが引き継ぎました。':'')+'期間は'+e.left+'か月。');
   return
  }
  if(s.t<city.next||s.ways.age<3)return;
@@ -920,6 +1021,7 @@ function districtStory(s,m){
  .filter(z=>z.i!=null&&s.t-(city.last[z.n]??-99)>=10&&stories[z.n].when(s,m))
  .sort((a,b)=>a.priority-b.priority||a.n-b.n);
  const pick=eligible[0];if(!pick)return;
- const {n,i}=pick;
+ const {n}=pick,site=m.places.list.find(v=>sights[v.p].story===n);
+ const i=site?(s.b[site.i]===stories[n].kind?site.i:site.j):pick.i;
  city.episode={n,i,part:0,left:6,id:++city.runs};historyLine(s,coord(i)+'　'+stories[n].title+'。')
 }
