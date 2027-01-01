@@ -164,7 +164,7 @@ function projectMonths(source){
   const x=inspect(town),d=town.deal,p=town.ways.pledge;
   if(!x.has)break;
   const row={t:town.t,open:town.cash,slots:x.slots,forecast:x.net,rough:x.rough,
-    sheltered:!!town.ways.deliveries[2],limited:x.rough?Math.max(0,2-Number(town.tech.includes(3))-Number(!!town.ways.deliveries[2])):0,
+    sheltered:!!town.ways.deliveries[2],escort:!!x.partner?.escort,limited:x.rough?Math.max(0,2-Number(town.tech.includes(3))-Number(!!town.ways.deliveries[2])):0,
     sea:town.eco,stock:town.ways.service>=0||!!town.ways.seaTrip};
   const debt=town.debt;
   rows.push(row);
@@ -243,9 +243,9 @@ function alertsFor(s,m,f){
   const when=whenDue(s,g.t),blocked=!g.sheltered&&g.stock;
   const warn=g.limited||blocked;
   add('storm',warn?g.t===s.t?73:g.t===s.t+1?69:50:24,(g.t===s.t?'台風が接近中':when+'の台風に備える'),
-   '8月の船便 '+g.slots+'枠'+(blocked?'・離島便は待機':'・沿岸に塩害'),
-   (g.limited?'通常より'+g.limited+'枠減り、':'減便は防げますが、')+'海岸の施設の傷みが通常より20ポイント増えます。'+(blocked?'離島便は出港も帰港も延期。積み荷は残ります。':g.sheltered?'灯台のおかげで離島便は運航できます。':''),
-   (g.limited&&!s.tech.includes(3)?'「島内蓄電網」の研究で減便を1枠抑えられます。':'')+'契約中の荷を優先し、沿岸の整備費に備えましょう。',
+   '8月の船便 '+g.slots+'枠'+(blocked?'・離島便は待機':g.escort?'・塩害なし':'・沿岸に塩害'),
+   (g.limited?'通常より'+g.limited+'枠減ります。':'減便は防げます。')+(g.escort?'護衛船団が塩害を防ぎます。':'海岸の施設の傷みが通常より20ポイント増えます。')+(blocked?'離島便は出港も帰港も延期。積み荷は残ります。':g.sheltered?'灯台のおかげで離島便は運航できます。':''),
+   (g.limited&&!s.tech.includes(3)?'「島内蓄電網」の研究で減便を1枠抑えられます。':'')+(g.escort?'護衛船団の3枠を使って、契約中の荷を優先できます。':'契約中の荷を優先し、沿岸の整備費に備えましょう。'),
    [['trade','積み荷を選ぶ'],['budget','整備を確認'],['lab','研究へ']],{short:'台風の接近',deadline:g.t,stamp:'storm'+g.t})
  }
  const broken=s.ways.lines.filter(l=>!lineOpen(s,l)),away=m.ids.filter(i=>!m.connected.has(i));
@@ -463,6 +463,7 @@ function paintAdvice(reset=false){
  if(adviceNotice)html+='<div role="status" class="avDone">'+shieldIcon()+'<span>'+adviceNotice+'</span>'+(undo.length?btn('avUndo','元に戻す'):'')+'</div>';
  if(risks.length>1)html+='<div class="avTabs">'+risks.map(a=>btn('avTab:'+a.key,(a.urgent?'! ':'')+a.short,a===selected?'chosen':'')).join('')+'</div>';
  if(lastAdvisory&&!adviceNotice&&!selected)html+='<p class="avHint">直近のお知らせ<br>'+lastAdvisory[1]+'</p>';
+ if(reliefNeeded(s,m))html+=btn('sights',names[s.pact.k]+'の救援を選ぶ ›','go block');
  if(selected)html+=warningCard(selected);
  else if(!m.has)html+='<section class="avSafe">'+shieldIcon()+'<h3>海岸から始めよう</h3><p>金色の点に貿易港を1つ建てると、3か月の見通しを確認できます。</p>'+btn('tool:port','貿易港を選ぶ','go block')+'</section>';
  else html+='<section class="avSafe">'+shieldIcon()+'<h3>今のところ大きな危険はありません</h3><p>台風や資金不足が近づくと、この欄に影響と対策が出ます。</p></section>';
@@ -875,10 +876,11 @@ function wide(on){
 function townQuick(){
  const e=s.city?.episode,tab=$('townTab');
  tab.hidden=!m.has||!!planLine||!!hotSite||!!practice;
- tab.classList.toggle('inStory',!!e);
+ const aid=reliefNeeded(s,m),count=m.places.list.length;
+ tab.classList.toggle('inStory',!!e||aid||count>0);
  $('townPop').textContent=fmt(m.city.population)+'人';
- tab.querySelector('i').textContent=e?(innerWidth>365?stories[e.n].title:['催し','準備中','開催中'][e.part]):'暮らし';
- tab.setAttribute('aria-label','街の暮らし　'+fmt(m.city.population)+'人'+(e?'　'+stories[e.n].title:''));
+ tab.querySelector('i').textContent=aid?'救援可':m.partner&&s.pact.left?reliefTeams[s.pact.team]:count&&(!e||e.part===2||localPlan(s,m,e)>=0)?'名所 '+count:e?(innerWidth>365?stories[e.n].title:['催し','準備中','開催中'][e.part]):'暮らし';
+ tab.setAttribute('aria-label','街の暮らし　'+fmt(m.city.population)+'人'+(aid?'　救援可':'')+(count?'　名所 '+count:'')+(e?'　'+stories[e.n].title:''));
  if(lastLight)clockPaint(lastLight)
 }
 function townButton(){
@@ -1004,6 +1006,7 @@ function keepHarbour(){
 function townAction(f,id){
  if(f==='keepHarbour'){keepHarbour();return true}
  if(f==='sample'){startSample();return true}
+ if(sightAction(f,id))return true;
  if(f==='town'){townPanel();return true}
  if(f==='wide'){closeModal();wide(!wideView);return true}
  if(f==='lot'){inspectTile(+id);return true}

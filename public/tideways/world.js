@@ -246,14 +246,14 @@ function rescale(){
 function toWorld(x,y){return [(x-cam.w/2-cam.x)/cam.scale,(y-cam.h/2-cam.y)/cam.scale]}
 function zoom(z,x=cam.w/2,y=cam.h/2){let [a,b]=toWorld(x,y);cam.z=clamp(z,1,Math.min(11,4.35*cam.z/cam.scale));rescale();cam.x=x-cam.w/2-a*cam.scale;cam.y=y-cam.h/2-b*cam.scale;rescale()}
 function paint(now){
- requestAnimationFrame(paint);if(document.hidden||dlg.open&&!playing&&!showcase&&!practice||lastPaint>0&&(!motion||now-lastPaint<(dlg.open?view==='choose'||view==='books'||view==='bookCheck'||view==='ports'||view==='trials'||view==='reef'||view==='fleet'||view==='invite'||view==='cup'||view==='market'||view==='podium'?Infinity:112:liteView&&!drag?48:32)))return;
+ requestAnimationFrame(paint);if(document.hidden||dlg.open&&!playing&&!showcase&&!practice||lastPaint>0&&(!motion||now-lastPaint<(dlg.open?view==='choose'||view==='books'||view==='sights'||view==='bookCheck'||view==='ports'||view==='trials'||view==='reef'||view==='fleet'||view==='invite'||view==='cup'||view==='market'||view==='podium'?Infinity:112:liteView&&!drag?48:32)))return;
  drawBudget(now);lastPaint=now;visibleRect=[...toWorld(0,0),...toWorld(cam.w,cam.h)];
  const t=motion?now/1000:0,{w,h,scale}=cam;
  if(sunStart===null)sunStart=t;const L=sunPosition(t);lastLight=L;clockPaint(L);sceneryTime=t;
  c=ct;c.setTransform(canvas.width/w,0,0,canvas.height/h,0,0);c.lineJoin='round';c.lineCap='round';
  rect(grad(0,0,w*.35,h,'#156b83','#148c9f','#1a92a5','#116780'),0,0,w,h);
  move(w/2+cam.x,h/2+cam.y,scale);
- drawGround(scale);coastLife(t,L);streetActivity(t,L);reefTown(t,L);shipsAndSky(t);
+ drawGround(scale);coastLife(t,L);streetActivity(t,L);if(m.partner&&s.pact.left)reliefBoat(t);reefTown(t,L);shipsAndSky(t);
  if(tool!=='see')drawBuildGrid();
  animate(t);newArt(t);
  if(night&&tool==='see'&&!planLine&&s.ways.festival)nightLights(t);else {dusk(t,L);if(motion&&s.ways.festival&&L.dark>.6&&tool==='see'&&!planLine){c.save();c.globalAlpha=(L.dark-.6)*2.5;festivalSky(t);c.restore()}}
@@ -372,12 +372,69 @@ function surf(t,rough,color){
  for(let n=1;n<lines.length;n++){c.globalAlpha=n*.094;c.stroke(lines[n])}
  c.globalAlpha=1
 }
+// Build preview is computed on tool/terrain changes, never by simulating the town per frame.
+let gridHints=new Map();
+function sightSpots(k){
+ const result=new Map();
+ if(k==='see'||!m?.has||s.cash<defs[k][1])return result;
+ for(let p=0;p<sights.length;p++){
+  const {host,nearby}=sights[p];
+  if((k!==host&&k!==nearby)||m.places.list.some(v=>v.p===p))continue;
+  const other=m.a[k===host?nearby:host];if(!other.length)continue;
+  for(const i of plots){
+   if(s.b[i]||result.has(i)||!near(other,i,2)||!near(m.roads,i,1)||allowed(k,i,s))continue;
+   result.set(i,p)
+  }
+ }
+ return result
+}
+function sightPreview(next){
+ const z=next.places.list.find(v=>!m.places.list.some(a=>v.p===a.p));
+ return z?'★ '+sights[z.p].name+'　':''
+}
+function visitSight(z){
+ select('see');
+ const [x,y]=point(z.i),scale=Math.min(2.3,cam.w/190,cam.h/166);
+ zoom(Math.max(cam.z,cam.z*scale/cam.scale));
+ cam.x=-x*cam.scale;cam.y=-(y-(z.p===3?37:16))*cam.scale;
+ rescale();fx.push({i:z.i,time:performance.now()});say(sights[z.p].name+'　'+coord(z.i))
+}
+function reliefBoat(t){
+ const port=m.ports[0],water=adj(port).find(i=>!isLand(i));
+ if(water===undefined)return;
+ const [x,y]=point(water);
+ if(!onMap(x,y,65))return;
+ const escort=m.partner.escort,d=t*1.4;
+ move(x+3*sin(.35*d),y+sin(d)*1.1,.73);if(X(water)<X(port)||Y(water)>Y(port))c.scale(-1,1);
+ c.rotate(.023*sin(d+.5));oval('#16527366',0,4,35,5);
+ for(let i=0;i<3;i++){
+  let u=sin(d+i*1.3);
+  line('#acf4e9b0',1,-25+i*13,6+i,-9+i*13+3*u,6+i)
+ }
+ poly('#17394b',[-29,-10,12,-10,31,-15,24,0,14,4,-24,3], '#daf7ef',1.5);
+ poly(escort?'#df502c':'#18a69c',[-28,-8,30,-13,23,-3,2,-2,-26,-1]);
+ rect('#fff8da',-13,-20,25,10);rect('#266286',-10,-18,19,4);
+ line('#faf5d3',2,-1,-18,-1,-14);rect('#f5be42',-16,-23,30,3);
+ line('#153d56',2,-6,-23,-6,-32);line('#e6f1de',1.4,-10,-30,-2,-30);
+ if(!escort){line('#ffb335',3,-22,-9,-22,-28,-11,-35);rect('#ffda74',13,-16,7,5)}
+ else{oval('#ed8b40',-20,-8,4);oval('#faf6d0',-20,-8,2)}
+ const pulse=.6+.4*sin(d*2.7);shine(6,-24,10,'#ffac46',pulse);oval('#fff1bb',6,-24,2);back()
+}
+
 let placementKey='',gridPaths=null;
 function drawBuildGrid(){
  const key=stageStamp+'/'+tool+'/'+Number(s.cash>=defs[tool][1])+'/'+s.tech.join(',');
  if(placementKey!==key){
   placementKey=key;
-  gridPaths=[new Path2D(),new Path2D(),new Path2D(),new Path2D(),new Path2D()];
+  gridPaths=Array.from({length:6},()=>new Path2D());
+  for(const i of gridHints.keys()){
+   const [x,y]=point(i),star=gridPaths[5];
+   star.moveTo(x,y-10);
+   for(let v=1;v<10;v++){
+    const a=v*tau/10,r=v%2?4.8:10;star.lineTo(x+r*sin(a),y-r*cos(a))
+   }
+   star.closePath()
+  }
   for(let i of plots){
    if(s.b[i]||allowed(tool,i,s))continue;
    const [x,y]=point(i),mark=['port','boat','pier','mine'].includes(tool)||tool==='inn'&&sand.includes(i)||tool==='wind'&&coast(i);
@@ -389,6 +446,7 @@ function drawBuildGrid(){
   c.fillStyle=['#ffffff04','#fff19b47','#007873','#9b5719','#fff3b2'][j];c.fill(gridPaths[j]);
   if(j<2){c.strokeStyle=j?'#fff3ad':'#ffffe454';c.lineWidth=j?1.85:.8;c.stroke(gridPaths[j])}
  }
+ c.strokeStyle='#984012';c.lineWidth=3;c.stroke(gridPaths[5]);c.fillStyle='#ffe76c';c.fill(gridPaths[5])
 }
 
 // One atlas for depth-sorted buildings. Adjacent walkers still pass behind houses.
@@ -448,7 +506,7 @@ function previewPlacement(i,x,y){
  let value='',k=tool,icon=pic(k);
  if(!reason){
   const cost=defs[k][1],next=inspect({...s,cash:s.cash-cost,b:{...s.b,[i]:k}});
-  let info=next.connected.has(i)?'月収支 '+sign(m.net)+' → '+sign(next.net)+'万':'未接続 ・ 道路が必要';
+  let info=next.connected.has(i)?sightPreview(next)+'月収支 '+sign(m.net)+' → '+sign(next.net)+'万':'未接続 ・ 道路が必要';
   value='<b>'+coord(i)+'　'+defs[k][0]+'　'+cost+'万</b><small>'+info+'</small><em>離すと建設 ・ 海で取消</em>'
  }else value='<b>'+reason+'</b><small>離すとキャンセル</small>';
  planPreview={i,ok:!reason,tool};
@@ -467,9 +525,10 @@ function deckPreview(i){
  const why=allowed(tool,i,s);
  if(why){el.textContent=why;return}
  const next=inspect({...s,cash:s.cash-defs[tool][1],b:{...s.b,[i]:tool}});
- el.textContent=coord(i)+'　'+(next.connected.has(i)?'月収支 '+sign(m.net)+' → '+sign(next.net)+'万':'道路で港とつなごう')
+ el.textContent=sightPreview(next)+coord(i)+'　'+(next.connected.has(i)?'月収支 '+sign(m.net)+' → '+sign(next.net)+'万':'道路で港とつなごう')
 }
 function toolSuffix(k){
+ if(k===tool&&gridHints.size)return innerWidth<=760?'★で名所・長押しで下見':'★の区画で名所が誕生　'+defs[k][5];
  return k==='road'?'なぞって道路を敷く':k==='see'?'建物をタップして整備・再開発':innerWidth<=760?'長押しで下見':defs[k][5]
 }
 
@@ -783,6 +842,89 @@ function routePosition(a,t,light){
  if(fade<.04)return null;
  return {x,y,depth:y,id,ux,uy,type,phase:d*.77,fade}
 }
+// Landmark miniatures share the map clock and layer order. Also used for the five stamps.
+const wheelTints=['#dc4935','#ffc140','#158888','#ef7561','#377ca7'];
+function sightArt(p,t,dark,small=false){
+ const ink='#154053',gold='#ffca52',milk='#fff4ce';
+ if(p===0){
+  // Catch of the day, with a windsock above the striped awnings.
+  line(ink,2,-14,7,-14,-46);line(milk,1,-14,7,-14,-46);
+  const d=2.4*sin(t*2.2),e=3.4*sin(t*2.2-.8);
+  move(-14,-41);
+  poly('#e44a3b',[1,-4,11,-6+d,24,-1+d,33,-6+e,31,e,33,6+e,24,2+d,11,6+d,1,4],milk,1.25);
+  poly('#147f95',[2,-3,11,-5+d,23,-1+d,12,d,3,1]);oval(milk,6,0,3);oval(ink,6,0,1.55);
+  for(let i=0;i<3;i++)line(milk,1,11+i*3,-2+d,12+i*3,d,11+i*3,2+d);
+  back();
+  for(const j of [-1,1]){
+   move(j*10,9-j*4);c.transform(1,-.38,0,1,0,0);
+   rect('#8b492b',-10,-12,20,13);rect(ink,-9,-10,18,6);
+   for(let i=-2;i<3;i++){
+    const x=i*4-2,col=i%2?milk:j<0?'#df4d35':'#1d999b';
+    poly(col,[x,-9,x+4,-9,x+6,-16,x+2,-16]);oval(col,x+2,-9,2,1.6);
+    oval(i%2?gold:'#bbecf2',x+2,-4.6,1.8,1.2)
+   }
+   rect('#ffbe68',-10,-3.4,20,1.6);back()
+  }
+ }else if(p===1){
+  // Keep the gondolas upright while their suspension points turn around the hub.
+  move(0,-26);oval('#13364c50',0,29,22,5);
+  line(ink,4,-16,31,0,-1,15,24);line(milk,2.6,-16,31,0,-1,15,24);
+  c.beginPath();c.ellipse(0,0,21,24,-.18,0,tau);c.strokeStyle=ink;c.lineWidth=3.8;c.stroke();
+  c.strokeStyle=milk;c.lineWidth=2;c.stroke();
+  for(let j=0;j<10;j++){
+   let a=t*.21+j*tau/10,x=21*cos(a)+.55*sin(a),y=24*sin(a)+.55*cos(a);
+   line('#fdf1c3',1.35,0,0,x,y);
+   if(!small)line('#ffba40',.95,x*.58,y*.58,x,y);
+   if(dark>.2&&!small)shine(x,y,9,'#ffac46',dark);
+   line(ink,1.2,x,y,x,y+2.6);
+   oval(ink,x,y+4.2,4,3.8);oval(wheelTints[j%5],x,y+4,3.4,3.2);
+   rect(dark>.35?'#fffab4':'#c6f3ff',x-2.4,y+2.3,4.8,2.3)
+  }
+  oval(ink,0,0,5.2);oval(gold,0,0,4);oval(milk,-.6,-.6,2.25);back()
+ }else if(p===2){
+  move(-13,6);
+  poly('#135685',[-9,-6,-6,-40,0,-63,7,-42,10,-5,2,0],ink,1.4);
+  poly('#49cdd0',[-9,-6,-6,-40,0,-63,1,-29,2,0]);
+  poly('#baffea',[-6,-40,0,-63,1,-29]);poly('#f9f2ad',[0,-63,7,-42,1,-29]);
+  poly('#3c8ebf',[1,-29,7,-42,9,-20,2,0]);poly('#067c90',[-9,-6,-7,-28,1,-29]);
+  for(let i=0;i<3;i++)line(gold,1.7,-8,-9-i*12,1,-5-i*12,9,-9-i*12);
+  const r=3+5*Math.pow(Math.max(0,sin(t*1.4)),6);
+  shine(0,-61,14,'#8fdaff',.8);
+  poly('#fff9cf',[0,-62-r,-1,-63,-r,-62,-1,-61,0,-62+r,1,-61,r,-62,1,-63]);back()
+ }else if(p===3){
+  const x=6+5*sin(t*.53),y=-67+3*sin(t*.84);
+  line('#745239',1,14,4,x+2,y+22);move(x,y);
+  line(ink,1.2,-6,10,-3,24,4,24,6,10);rect('#8c4c28',-3.5,21,7,5);rect(gold,-4,21,8,2);
+  poly('#cf4828',[-12,4,12,4,4,17,-4,17]);oval('#d9432f',0,-1,14,15);
+  oval('#fff2ce',-.4,-.4,9.3,15.2);oval('#fb9132',0,0,5,15);
+  poly('#fee8a4',[-14,-1,-9,3,-5,-1,0,3,5,-1,9,3,14,-1,12,5,9,7,5,3,0,7,-5,3,-9,7,-12,5]);
+  oval('#fffefa9c',-6,-9,3,1.9);line(ink,1.3,-4,16,4,16);back()
+ }else{
+  move(-13,7);oval('#18384340',1,0,15,4);rect('#78422e',-2,-22,4,22);
+  oval(ink,0,-21,11.8,12.8);
+  for(let j=0;j<12;j++){
+   let a=j*tau/12;
+   oval(j%2?'#f69367':gold,10*cos(a),-21+11*sin(a),2.55)
+  }
+  oval('#155462',0,-21,9);oval(milk,0,-21,7.6);
+  line(ink,1.55,4*cos(t*.025),-21+4*sin(t*.025),0,-21,6*sin(t*.3),-21-6*cos(t*.3));
+  oval('#d63c20',0,-21,1.45);oval('#287259',0,0,11,2.7);
+  for(let i=-2;i<=2;i++)oval(i%2?'#ff9ab9':milk,4*i,-.9+sin(i*2),1.6);
+  back()
+ }
+}
+function stampArt(node,p){
+ const prev=c;
+ try{
+  c=node.getContext('2d');c.scale(2.3,2.3);c.translate(40,[57,60,68,83,62][p]);
+  c.lineCap='round';c.lineJoin='round';
+  if(p===3)c.scale(.82,.82);
+  if(p===4){c.scale(1.35,1.35);c.translate(13,0)}
+  if(p===2)c.translate(13,0);
+  sightArt(p,1.1,0)
+ }finally{c=prev}
+}
+
 function streetActivity(t,light){
  let items=[];
  const distant=compactDraw&&cam.scale<.57;
@@ -816,6 +958,11 @@ function streetActivity(t,light){
   while(n<items.length&&items[n].depth<layer.depth)show(items[n++]);
   if(!onMap(layer.x,layer.y-34,68))continue;
   drawLotSprite(layer);
+  const sight=m.places.atLot[layer.i];
+  if(sight!==undefined){
+   move(layer.x,layer.y);
+   sightArt(sight,t,light.dark,distant);back()
+  }
   if(!distant&&s.b[layer.i]==='park'&&rankOf(lotFor(s,layer.i))>1){
    for(let j=-2;j<=2;j++){
     let f=(t*1.27+(j+2)*.16)%1;
